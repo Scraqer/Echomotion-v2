@@ -262,11 +262,11 @@ body {
 }
 
 .sub-stats {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   margin-top: 14px;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 .sub-stat-item {
@@ -274,10 +274,9 @@ body {
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  flex: 1;
-  max-width: 160px;
+  text-align: center;
 }
-.sub-stat-item strong { color: var(--text); display: block; font-size: 14px; margin-top: 2px; }
+.sub-stat-item strong { color: var(--text); display: block; font-size: 13px; margin-top: 2px; }
 
 /* Zakładki Wykresu */
 .chart-tabs {
@@ -608,13 +607,15 @@ button.btn-main:active { transform: scale(0.98); }
         <div class="sub-stats">
           <div class="sub-stat-item">Przebieg: <strong id="valueTotal">0</strong></div>
           <div class="sub-stat-item">Dystans: <strong id="valueDistance">0 m</strong></div>
+          <div class="sub-stat-item">Prędkość: <strong id="valueSpeed">0 obr/min</strong></div>
+          <div class="sub-stat-item">Prędkość max: <strong id="valueMaxSpeed">0 obr/min</strong></div>
         </div>
       </section>
 
       <!-- Szybki przycisk połączenia -->
       <button id="inlineConnectBtn" class="btn-main">Połącz z kołem</button>
 
-      <!-- Natywny Wykres Aktywności (Bez podtytułu) -->
+      <!-- Natywny Wykres Aktywności -->
       <section class="panel">
         <div class="panel-title">Aktywność</div>
         <div class="chart-tabs">
@@ -738,6 +739,8 @@ const statusText = document.getElementById('statusText');
 const valueBig = document.getElementById('valueBig');
 const valueTotal = document.getElementById('valueTotal');
 const valueDistance = document.getElementById('valueDistance');
+const valueSpeed = document.getElementById('valueSpeed');
+const valueMaxSpeed = document.getElementById('valueMaxSpeed');
 
 const inlineConnectBtn = document.getElementById('inlineConnectBtn');
 const settingsConnectBtn = document.getElementById('settingsConnectBtn');
@@ -805,6 +808,12 @@ let logLineCount = 0;
 
 const WHEEL_CIRCUMFERENCE_M = 0.63; 
 
+// Dynamic Speed Tracking States
+let lastReadingTime = null;
+let lastTotalRevolutions = null;
+let currentSpeedRpm = 0;
+let zeroSpeedTimeout = null;
+
 function log(msg) {
   const time = new Date().toLocaleTimeString();
   logEl.textContent += `[${time}] ${msg}\n`;
@@ -835,7 +844,7 @@ async function checkBluetoothSupport() {
 checkBluetoothSupport();
 
 // Storage & History Management
-const STORAGE_KEY = 'koloChomikaHistoryV5';
+const STORAGE_KEY = 'koloChomikaHistoryV6';
 
 function loadHistory() {
   try {
@@ -864,14 +873,43 @@ function getTodayCount() {
   return history.days[todayKey] ? history.days[todayKey].total : 0;
 }
 
+function getTodayMaxSpeed() {
+  const todayKey = localDateKey(new Date());
+  return (history.days[todayKey] && history.days[todayKey].maxRpm) ? history.days[todayKey].maxRpm : 0;
+}
+
 function recordReading(totalObroty) {
   const now = new Date();
   const key = localDateKey(now);
   const hour = now.getHours();
 
   if (!history.days[key]) {
-    history.days[key] = { total: 0, hourly: new Array(24).fill(0) };
+    history.days[key] = { total: 0, hourly: new Array(24).fill(0), maxRpm: 0 };
   }
+
+  // Calculate speed (RPM)
+  if (lastReadingTime !== null && lastTotalRevolutions !== null) {
+    const timeDiffMinutes = (now - lastReadingTime) / 60000;
+    const revDiff = totalObroty - lastTotalRevolutions;
+
+    if (timeDiffMinutes > 0 && revDiff >= 0) {
+      currentSpeedRpm = Math.round(revDiff / timeDiffMinutes);
+
+      // Timeout resetting speed to zero after 4s without pulses
+      clearTimeout(zeroSpeedTimeout);
+      zeroSpeedTimeout = setTimeout(() => {
+        currentSpeedRpm = 0;
+        updateUI();
+      }, 4000);
+
+      if (currentSpeedRpm > (history.days[key].maxRpm || 0)) {
+        history.days[key].maxRpm = currentSpeedRpm;
+      }
+    }
+  }
+
+  lastReadingTime = now;
+  lastTotalRevolutions = totalObroty;
 
   let delta = 0;
   if (history.lastTotal === null || totalObroty < history.lastTotal) {
@@ -892,12 +930,19 @@ function recordReading(totalObroty) {
 
 function updateUI() {
   const todayVal = getTodayCount();
+  const maxRpm = getTodayMaxSpeed();
+  
+  // Prędkość w km/h z obrotów/min: RPM * Obwód (m) * 60 / 1000
+  const speedKmh = (currentSpeedRpm * WHEEL_CIRCUMFERENCE_M * 60 / 1000).toFixed(1);
+
   valueBig.textContent = todayVal;
   valueTotal.textContent = history.lastTotal !== null ? history.lastTotal : 0;
   valueDistance.textContent = `${Math.round(todayVal * WHEEL_CIRCUMFERENCE_M)} m`;
+  valueSpeed.textContent = `${currentSpeedRpm} RPM (${speedKmh} km/h)`;
+  valueMaxSpeed.textContent = `${maxRpm} RPM`;
 }
 
-// Wykres Aktywności (Północ 00:00 na środku)
+// Wykres Aktywności
 let activityMode = 'today';
 const DNI_TYG = ['Ndz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'];
 
