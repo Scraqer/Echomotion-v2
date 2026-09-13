@@ -16,7 +16,7 @@ A hamster wheel activity tracker I built for my girlfriend. Counts rotations, su
 
 ## Tech stack
 
-* ESP32-C6 microcontroller, reed switch + magnet mounted on the wheel
+* FireBeetle 2 ESP32-C6 microcontroller, reed switch + magnet mounted on the wheel
 * NimBLE for Bluetooth — lighter on power than the stock BLE stack
 * Deep sleep + a bit of flash storage (NVS) so the rotation counter survives both sleep cycles *and* battery changes
 * Single `index.html` web app: vanilla JS, Web Bluetooth API, no build step, no framework, no backend — the browser talks straight to the ESP32
