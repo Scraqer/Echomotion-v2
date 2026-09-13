@@ -800,11 +800,15 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
   });
 });
 
+// Zmienne BLE & Reconnect State
 let device = null;
 let server = null;
 let characteristic = null;
 let receivedPacketCount = 0;
 let logLineCount = 0;
+
+let userIntentionalDisconnect = false;
+let isReconnecting = false;
 
 const WHEEL_CIRCUMFERENCE_M = 0.63; 
 
@@ -895,7 +899,6 @@ function recordReading(totalObroty) {
     if (timeDiffMinutes > 0 && revDiff >= 0) {
       currentSpeedRpm = Math.round(revDiff / timeDiffMinutes);
 
-      // Timeout resetting speed to zero after 4s without pulses
       clearTimeout(zeroSpeedTimeout);
       zeroSpeedTimeout = setTimeout(() => {
         currentSpeedRpm = 0;
@@ -931,8 +934,6 @@ function recordReading(totalObroty) {
 function updateUI() {
   const todayVal = getTodayCount();
   const maxRpm = getTodayMaxSpeed();
-  
-  // Prędkość w km/h z obrotów/min: RPM * Obwód (m) * 60 / 1000
   const speedKmh = (currentSpeedRpm * WHEEL_CIRCUMFERENCE_M * 60 / 1000).toFixed(1);
 
   valueBig.textContent = todayVal;
@@ -1067,7 +1068,6 @@ function renderCalendarHeatmap() {
   today.setHours(0, 0, 0, 0);
 
   const euDay = (today.getDay() + 6) % 7;
-
   const mondayThisWeek = new Date(today);
   mondayThisWeek.setDate(today.getDate() - euDay);
 
@@ -1155,25 +1155,43 @@ function handleCharacteristicValueChanged(event) {
   log(`Odebrano: "${text.trim()}"`);
 }
 
-function setConnectedUI(isConnected) {
+function setConnectedUI(isConnected, customStatusMessage = null) {
   statusDot.className = 'dot ' + (isConnected ? 'dot-on' : 'dot-off');
-  statusText.textContent = isConnected ? 'Połączono' : 'Rozłączono';
+  statusText.textContent = customStatusMessage || (isConnected ? 'Połączono' : 'Rozłączono');
   
   inlineConnectBtn.style.display = isConnected ? 'none' : 'flex';
-
   settingsConnectBtn.disabled = isConnected;
   settingsDisconnectBtn.disabled = !isConnected;
 }
 
-// BLE Bluetooth Connect
+// Sub-funkcja łącząca z usługa GATT
+async function setupGattServices() {
+  const serviceUuid = serviceUuidInput.value.trim();
+  const charUuid = charUuidInput.value.trim();
+
+  server = await device.gatt.connect();
+  log('Połączono z serwerem GATT.');
+
+  if (serviceUuid && charUuid) {
+    const service = await server.getPrimaryService(serviceUuid);
+    characteristic = await service.getCharacteristic(charUuid);
+    await characteristic.startNotifications();
+    characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicValueChanged);
+    log('Nasłuch danych aktywny.');
+  }
+
+  setConnectedUI(true);
+}
+
+// Główna funkcja ręcznego łączenia (Request Device)
 async function connect() {
   if (!navigator.bluetooth) {
     alert('Na iPhone do połączenia BLE zalecana jest przeglądarka Bluefy.');
     return;
   }
 
+  userIntentionalDisconnect = false;
   const serviceUuid = serviceUuidInput.value.trim();
-  const charUuid = charUuidInput.value.trim();
 
   try {
     log('Szukam koła w pobliżu...');
@@ -1183,39 +1201,86 @@ async function connect() {
     });
 
     log(`Wybrano: ${device.name || 'Koło Chomika'}`);
+    device.removeEventListener('gattserverdisconnected', onDisconnected);
     device.addEventListener('gattserverdisconnected', onDisconnected);
-    server = await device.gatt.connect();
-    log('Połączono z urządzeniem.');
 
-    if (serviceUuid && charUuid) {
-      const service = await server.getPrimaryService(serviceUuid);
-      characteristic = await service.getCharacteristic(charUuid);
-      await characteristic.startNotifications();
-      characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicValueChanged);
-      log('Nasłuch danych aktywny.');
-    }
-
-    setConnectedUI(true);
+    await setupGattServices();
   } catch (err) {
     log('Błąd połączenia: ' + err.message);
     setConnectedUI(false);
   }
 }
 
+// Logika automatycznego powracania połączenia (Auto-Reconnect Loop)
+async function attemptReconnect() {
+  if (isReconnecting || userIntentionalDisconnect || !device) return;
+  
+  isReconnecting = true;
+  let delay = 2000;
+  let attempts = 0;
+
+  while (!userIntentionalDisconnect && device && (!device.gatt || !device.gatt.connected)) {
+    attempts++;
+    setConnectedUI(false, `Łączenie... (${attempts})`);
+    log(`[Auto-Reconnect] Próba ponownego połączenia #${attempts}...`);
+
+    try {
+      await setupGattServices();
+      log('✓ [Auto-Reconnect] Udana próba ponownego połączenia!');
+      isReconnecting = false;
+      return;
+    } catch (err) {
+      log(`✕ [Auto-Reconnect] Nieudane połączenie: ${err.message}. Następna próba za ${delay / 1000}s...`);
+      await new Promise(res => setTimeout(res, delay));
+      delay = Math.min(delay * 1.5, 10000); // Wydłużaj czas oczekiwania (max 10 sekund)
+    }
+  }
+
+  isReconnecting = false;
+}
+
 function onDisconnected() {
   log('Rozłączono z kołem.');
   setConnectedUI(false);
+
+  // Jeśli rozłączenie nie było zamierzone, rozpocznij auto-reconnect
+  if (!userIntentionalDisconnect && device) {
+    log('Nieoczekiwane rozłączenie — uruchamiam automatyczne ponowne łączenie...');
+    attemptReconnect();
+  }
 }
 
 async function disconnect() {
+  userIntentionalDisconnect = true; // Flaga uniemożliwia automatyczny reconnect
+  
   if (characteristic) {
     try {
       await characteristic.stopNotifications();
       characteristic.removeEventListener('characteristicvaluechanged', handleCharacteristicValueChanged);
     } catch (e) {}
   }
-  if (device && device.gatt.connected) device.gatt.disconnect();
+  if (device && device.gatt && device.gatt.connected) {
+    device.gatt.disconnect();
+  }
   setConnectedUI(false);
+  log('Ręcznie rozłączono z kołem.');
+}
+
+// Sprawdź przy starcie strony czy zapamiętano urządzenie
+async function tryAutoConnectOnLoad() {
+  if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+  try {
+    const devices = await navigator.bluetooth.getDevices();
+    if (devices.length > 0) {
+      device = devices[0];
+      log(`Zapamiętane urządzenie: ${device.name || 'Koło Chomika'}. Próbuję połączyć...`);
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+      userIntentionalDisconnect = false;
+      attemptReconnect();
+    }
+  } catch (e) {
+    log('Błąd podczas pobierania zapamiętanych urządzeń BLE: ' + e.message);
+  }
 }
 
 inlineConnectBtn.addEventListener('click', connect);
@@ -1256,7 +1321,9 @@ window.addEventListener('load', () => {
   renderActivityChart();
   renderCalendarHeatmap();
   setConnectedUI(false);
+  tryAutoConnectOnLoad();
 });
+
 </script>
 </body>
 </html>
