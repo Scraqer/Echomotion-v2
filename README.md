@@ -1,4 +1,4 @@
-# ChomikKolo# EchoMotion 🐹
+EchoMotion 🐹
 
 A hamster wheel activity tracker I built for my girlfriend. Counts rotations, survives about a month on one battery, tells you about it over Bluetooth.
 
@@ -43,6 +43,7 @@ You'll need:
 2. Flash `EchoMotion.ino` with Arduino IDE (ESP32 board package + NimBLE-Arduino library installed)
 3. Open `index.html` on your phone (Chrome/Edge on Android, Bluefy on iOS) — the Service/Characteristic UUIDs in Settings already match the firmware, no editing needed unless you change them on the ESP32 side too
 4. (Optional) print `Casing.step` — renders are in `3D print` if you want to see it before committing to a print
+5. I will also put real pictures there once i accualy print and assemble the whole thing
 
 ## License
 
