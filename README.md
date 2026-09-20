@@ -22,9 +22,9 @@ A hamster wheel activity tracker I built for my girlfriend. Counts rotations, su
 * Single `index.html` web app: vanilla JS, Web Bluetooth API, no build step, no framework, no backend — the browser talks straight to the ESP32
 * 3D-printed enclosure (cloud-shaped, because the wheel deserved better than a project box), designed in Fusion 360 — `Casing.step` is in here if you want to print your own
 
-## Heads up: built with a lot of AI help
+## Heads up: built with AI help
 
-I'm not doing embedded or BLE work for a living. The firmware and the web app came together through a lot of back-and-forth with AI (mostly Claude, some Gemini) — I'd describe what I wanted or paste a compiler error, and we'd sort it out from there. If something in here looks more complicated than it needs to be, that's probably why. Though it has been tested on real hardware, not just simulated.
+I'm not doing embedded or BLE work for a living. The firmware and the web app came together through a lot of web searching and some vibecoding. If something in here looks more complicated than it needs to be, that's probably why. Though it has been tested on real hardware, not just simulated.
 
 ## Web Bluetooth is the actual bottleneck here, not the firmware
 
