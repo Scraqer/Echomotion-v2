@@ -1,0 +1,28 @@
+{
+  "configurations": [
+    {
+      "name": "Win32",
+      "includePath": [
+        "${workspaceFolder}/firmware",
+        "${workspaceFolder}/firmware/kolo",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.12/cores/esp32",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.12/variants/dfrobot_firebeetle2_esp32c6",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.12/libraries/FS/src",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.12/libraries/LittleFS/src",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/hardware/esp32/3.3.12/libraries/Preferences/src",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/tools/esp32c6-libs/3.3.12/include/**",
+        "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/tools/esp32c6-libs/3.3.12/qio_qspi/include"
+      ],
+      "defines": [
+        "ARDUINO_ARCH_ESP32",
+        "ARDUINO_ESP32C6_DEV",
+        "CONFIG_IDF_TARGET_ESP32C6"
+      ],
+      "compilerPath": "C:/Users/domgw/AppData/Local/Arduino15/packages/esp32/tools/esp-rv32/2601/bin/riscv32-esp-elf-g++.exe",
+      "cStandard": "c17",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "windows-gcc-x64"
+    }
+  ],
+  "version": 4
+}

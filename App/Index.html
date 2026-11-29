@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#fff4f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Koło Chomika — Echomotion v2</title>
+
+<style>
+:root {
+  /* Motyw jasny — Cynamonowo-truskawkowy pastel */
+  --bg: #fff4f7;
+  --panel: #ffffff;
+  --border: #f2cee0;
+
+  /* Tekst */
+  --text: #422930;
+  --text-dim: #8c6370;
+
+  /* Kolory główne */
+  --accent: #fedb8a;
+  --accent-text: #3a2000;
+  --accent-light: #ee7898;
+  --sage: #87eb76;
+  --amber: #fedb8a;
+  --rose: #e54d75;
+
+  /* Stany */
+  --ok-text: #3f8536;
+  --warn-text: #a15c00;
+  --off-text: #e54d75;
+  --radius: 18px;
+
+  --panel-shadow: 0 4px 16px rgba(180, 140, 160, 0.1);
+  --input-bg: #fdf8fa;
+  --log-bg: #fdf5f8;
+  --log-text: #5c2033;
+  --subpanel-bg: rgba(254, 219, 138, 0.16);
+}
+
+/* Motyw ciemny */
+[data-theme="dark"] {
+  --bg: #1c1217;
+  --panel: #281a22;
+  --border: #442a38;
+
+  --text: #fde8f0;
+  --text-dim: #ba93a5;
+
+  --accent: #e0b04a;
+  --accent-text: #261400;
+  --accent-light: #f07094;
+  --sage: #52c262;
+  --amber: #e0b04a;
+  --rose: #f05278;
+
+  --ok-text: #60c872;
+  --warn-text: #f3c15b;
+  --off-text: #f05278;
+
+  --panel-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  --input-bg: #1d1218;
+  --log-bg: #180e14;
+  --log-text: #fca5c5;
+  --subpanel-bg: rgba(224, 176, 74, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: background 0.25s, color 0.25s;
+}
+
+/* Topbar & Nawigacja */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+[data-theme="dark"] .topbar {
+  background: rgba(40, 26, 34, 0.88);
+}
+
+.status-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dim);
+  min-width: 0;
+}
+
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.dot-off { background: var(--rose); box-shadow: 0 0 8px rgba(229, 77, 117, 0.4); }
+.dot-wait { background: var(--amber); box-shadow: 0 0 8px rgba(254, 219, 138, 0.7); }
+.dot-on { background: var(--sage); box-shadow: 0 0 8px rgba(135, 235, 118, 0.6); }
+
+.nav-tabs {
+  display: flex;
+  background: rgba(0, 0, 0, 0.04);
+  padding: 3px;
+  border-radius: 12px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .nav-tabs {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.nav-btn {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.nav-btn.active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.support-bar {
+  padding: 6px 12px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--text-dim);
+  background: rgba(0, 0, 0, 0.02);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+}
+.support-bar.ok { color: var(--ok-text); }
+.support-bar.bad { color: var(--off-text); font-weight: 600; }
+
+/* Główny układ */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 32px;
+  max-width: 660px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.view-section {
+  width: 100%;
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+}
+.view-section.active {
+  display: flex;
+}
+
+.panel {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--panel-shadow);
+  transition: background 0.25s, border-color 0.25s;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.panel-title { font-size: 14px; font-weight: 800; color: var(--text); }
+.panel-subtitle { font-size: 11px; color: var(--text-dim); margin-bottom: 12px; line-height: 1.4; }
+
+/* Panel Licznika (Monitor) */
+.value-panel {
+  position: relative;
+  text-align: center;
+  padding: 36px 16px 18px;
+  background: linear-gradient(180deg, var(--subpanel-bg) 0%, rgba(0, 0, 0, 0) 100%), var(--panel);
+}
+
+.device-pill-corner {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: var(--input-bg);
+  padding: 4px 9px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+}
+.device-pill-corner select {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-weight: 800;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Bateria w prawym górnym rogu */
+.battery-badge-corner {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  background: var(--input-bg);
+  padding: 4px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+.battery-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+}
+.battery-time {
+  font-size: 9px;
+  color: var(--text-dim);
+}
+.battery-icon {
+  width: 22px;
+  height: 11px;
+  border: 1.5px solid var(--text-dim);
+  border-radius: 3px;
+  padding: 1px;
+  position: relative;
+}
+.battery-icon::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  top: 2.5px;
+  width: 2px;
+  height: 4px;
+  background: var(--text-dim);
+  border-radius: 0 1px 1px 0;
+}
+.battery-fill {
+  height: 100%;
+  border-radius: 1px;
+  background: var(--sage);
+  width: 0%;
+  transition: width 0.3s;
+}
+.battery-fill.mid { background: var(--amber); }
+.battery-fill.low { background: var(--rose); }
+
+.value-label {
+  color: var(--accent-light);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-top: 6px;
+}
+
+.value-big {
+  font-size: clamp(50px, 15vw, 74px);
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.05;
+  margin: 6px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.value-note {
+  font-size: 11px;
+  color: var(--text-dim);
+  min-height: 16px;
+}
+
+.sub-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.sub-stat-item {
+  background: var(--subpanel-bg);
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.sub-stat-item strong {
+  color: var(--text);
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.sub-stat-item small {
+  display: block;
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+/* Szybka akcja połączenia / synchronizacji */
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+button.btn-main {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.1s, opacity 0.2s, background 0.2s;
+}
+button.btn-main:active:not(:disabled) { transform: scale(0.98); }
+button.btn-main:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-accent { background: var(--accent); color: var(--accent-text); }
+.btn-soft { background: var(--panel); color: var(--text); border-color: var(--border) !important; }
+.btn-danger { background: transparent; color: var(--rose); border-color: var(--border) !important; }
+
+/* Zakładki Wykresu */
+.chart-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  margin-bottom: 12px;
+  background: var(--input-bg);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.chart-tab-btn {
+  flex: 1;
+  padding: 7px 6px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.chart-tab-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* Wykres Słupkowy */
+.chart-container {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 180px;
+  width: 100%;
+  gap: 2px;
+  padding-top: 24px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.bar-wrapper {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+  cursor: pointer;
+}
+.bar-wrapper:hover .bar,
+.bar-wrapper.selected .bar {
+  filter: brightness(1.08);
+  outline: 1.5px solid var(--text);
+}
+
+.bar {
+  width: 100%;
+  max-width: 14px;
+  background: rgba(238, 120, 152, 0.14);
+  border-radius: 3px 3px 0 0;
+  transition: height 0.25s ease, background 0.25s ease;
+  min-height: 2px;
+}
+.bar.has-value {
+  background: var(--accent-light);
+  box-shadow: 0 0 8px rgba(238, 120, 152, 0.28);
+}
+.bar.is-midnight {
+  background: var(--accent);
+}
+
+.bar-val {
+  position: absolute;
+  top: -19px;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--accent-light);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bar-lbl {
+  position: absolute;
+  bottom: -19px;
+  font-size: 9px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bar-lbl.highlight {
+  font-weight: 800;
+  color: var(--accent-light);
+}
+
+.chart-inspector {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Kalendarz Heatmapa — 26 tygodni, gradient różu */
+.cal-wrap {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.cal-daylabels {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text-dim);
+  padding-top: 14px;
+  flex-shrink: 0;
+  height: 110px;
+}
+
+.cal-container {
+  display: grid;
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  grid-template-rows: 12px repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  flex: 1;
+}
+.cal-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 2.5px;
+  background: rgba(238, 120, 152, 0.12);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.cal-cell:hover {
+  transform: scale(1.22);
+  z-index: 2;
+  outline: 1.5px solid var(--text);
+}
+.cal-cell.cal-future {
+  background: transparent;
+  cursor: default;
+}
+.cal-cell.cal-future:hover { transform: none; outline: none; }
+
+/* Gradient Różu (Jasny Motyw) */
+.cal-level-1 { background: #fcd8e3; }
+.cal-level-2 { background: #f896b3; }
+.cal-level-3 { background: #ee5b87; }
+.cal-level-4 { background: #d82b61; box-shadow: 0 0 6px rgba(216, 43, 97, 0.35); }
+
+/* Gradient Różu (Ciemny Motyw) */
+[data-theme="dark"] .cal-level-1 { background: #401826; }
+[data-theme="dark"] .cal-level-2 { background: #782643; }
+[data-theme="dark"] .cal-level-3 { background: #b83b66; }
+[data-theme="dark"] .cal-level-4 { background: #f07094; box-shadow: 0 0 6px rgba(240, 112, 148, 0.35); }
+
+.cal-month-label {
+  font-size: 8px;
+  color: var(--text-dim);
+  align-self: end;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.cal-footer {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cal-tip {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.cal-legend .cal-cell { width: 9px; height: 9px; aspect-ratio: 1; cursor: default; }
+.cal-legend .cal-cell:hover { transform: none; outline: none; }
+
+/* Tabela historii (Widok 2) */
+.table-wrap {
+  max-height: 440px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+th, td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--input-bg);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 800;
+  z-index: 2;
+}
+.empty-row {
+  text-align: center;
+  color: var(--text-dim);
+  padding: 22px 12px;
+  line-height: 1.5;
+}
+
+/* Przełącznik Motywu & Opcje */
+.theme-switch-group {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  background: var(--input-bg);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.theme-btn {
+  flex: 1;
+  padding: 9px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.theme-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+.check-item input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-light);
+  cursor: pointer;
+}
+
+/* Kafelki Diagnostyki */
+.diag-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.diag-card {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.diag-title { font-size: 10px; color: var(--text-dim); font-weight: 700; text-transform: uppercase; }
+.diag-value { font-size: 14px; font-weight: 800; color: var(--text); margin-top: 3px; word-break: break-word; font-variant-numeric: tabular-nums; }
+
+/* Formularze i Konfiguracja */
+.config-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.config-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.config-grid input {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin: 10px 0 0;
+  line-height: 1.45;
+  background: var(--input-bg);
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.backup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Logi */
+#log {
+  margin: 10px 0 0;
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 11px;
+  color: var(--log-text);
+  background: var(--log-bg);
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.45;
+}
+.l-ok { color: var(--ok-text); font-weight: 600; }
+.l-warn { color: var(--warn-text); font-weight: 600; }
+.l-error { color: var(--off-text); font-weight: 700; }
+
+.log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.log-count {
+  background: var(--border);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+#simulateBtn {
+  width: 100%;
+  background: transparent;
+  border: 1.5px dashed var(--accent-light);
+  color: var(--text);
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 12px;
+  cursor: pointer;
+}
+#simulateBtn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-style: solid;
+}
+</style>
+</head>
+<body>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="status-badge">
+      <span id="statusDot" class="dot dot-off"></span>
+      <span id="statusText">Rozłączono</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Nawigacja główna">
+      <button class="nav-btn active" data-view="dashboardView">⌂ Monitor</button>
+      <button class="nav-btn" data-view="historyView">📋 Historia</button>
+      <button class="nav-btn" data-view="settingsView">⚙ Ustawienia</button>
+    </nav>
+  </header>
+
+  <div class="support-bar" id="supportBar">Sprawdzam obsługę Web Bluetooth...</div>
+
+  <main class="main">
+
+    <!-- ==================== WIDOK 1: MONITOR ==================== -->
+    <div class="view-section active" id="dashboardView">
+
+      <!-- Główny panel obrotów z baterią w prawym górnym rogu -->
+      <section class="panel value-panel">
+        <div class="device-pill-corner" title="Aktywne koło w lokalnej bazie IndexedDB">
+          <span>ID:</span>
+          <select id="wheelSelector" aria-label="Wybierz koło">
+            <option value="">Brak koła</option>
+          </select>
+        </div>
+
+        <div class="battery-badge-corner" id="batteryBadge" hidden>
+          <div class="battery-row">
+            <div class="battery-icon"><div class="battery-fill" id="batteryFill"></div></div>
+            <span id="batteryText">— %</span>
+          </div>
+          <span class="battery-time" id="batteryTimeText">brak odczytu</span>
+        </div>
+
+        <div class="value-label">Obroty Dzisiaj</div>
+        <div class="value-big" id="valueBig">0</div>
+        <div class="value-note" id="valueNote">Połącz z kołem, aby pobrać okna 15-minutowe.</div>
+
+        <div class="sub-stats">
+          <div class="sub-stat-item">
+            Przebieg koła (INFO)
+            <strong id="valueTotal">—</strong>
+            <small id="valueDeltaSession">od połączenia: —</small>
+          </div>
+          <div class="sub-stat-item">
+            Dystans dziś
+            <strong id="valueDistance">—</strong>
+            <small id="valueDiameterHint">ustaw średnicę w Ustawieniach</small>
+          </div>
+          <div class="sub-stat-item">
+            <span id="lblSpeedNow">Śr. ostatnie okno (15m)</span>
+            <strong id="valueSpeed">—</strong>
+            <small id="valueSpeedSub">brak rekordu</small>
+          </div>
+          <div class="sub-stat-item">
+            Maks. okno 15m (dziś)
+            <strong id="valueMaxWindow">—</strong>
+            <small id="valueMaxWindowSub">średnia z 15 min</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- Szybkie przyciski BLE -->
+      <div class="quick-actions">
+        <button id="inlineConnectBtn" class="btn-main btn-accent">Połącz z kołem</button>
+        <button id="inlineReconnectBtn" class="btn-main btn-soft" hidden>Połącz ponownie</button>
+        <button id="inlineSyncBtn" class="btn-main btn-accent" hidden>↻ Pobierz nowe</button>
+        <button id="inlineTimeBtn" class="btn-main btn-soft" hidden>🕒 Ustaw czas</button>
+        <button id="inlineDisconnectBtn" class="btn-main btn-danger" hidden>Rozłącz</button>
+      </div>
+
+      <!-- Wykres Aktywności -->
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Aktywność</div>
+          <span id="chartRangeLabel" style="font-size:11px; color:var(--text-dim);">Dziś (12:00 → 11:00)</span>
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab-btn active" data-mode="today">Dziś (noc)</button>
+          <button class="chart-tab-btn" data-mode="windows">Okna 15m</button>
+          <button class="chart-tab-btn" data-mode="week">Tydzień</button>
+          <button class="chart-tab-btn" data-mode="month">Miesiąc</button>
+        </div>
+        <div class="chart-container" id="chartContainer"></div>
+        <div class="chart-inspector" id="chartInspector">
+          <span>Dotknij lub najedź na słupek, aby zobaczyć szczegóły.</span>
+        </div>
+      </section>
+
+      <!-- Kalendarz Heatmapa -->
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">Kalendarz aktywności (26 tygodni)</div>
+          <span id="calTotal30d" style="font-size:11px; color:var(--text-dim);"></span>
+        </div>
+        <div class="cal-wrap" style="margin-top:8px;">
+          <div class="cal-daylabels">
+            <span>Pn</span><span>Śr</span><span>Pt</span>
+          </div>
+          <div class="cal-container" id="calendarGrid"></div>
+        </div>
+        <div class="cal-footer">
+          <span class="cal-tip" id="calTip">Dotknij kratki dnia, aby podejrzeć sumę obrotów.</span>
+          <div class="cal-legend">
+            <span>Brak / Mniej</span>
+            <div class="cal-cell"></div>
+            <div class="cal-cell cal-level-1"></div>
+            <div class="cal-cell cal-level-2"></div>
+            <div class="cal-cell cal-level-3"></div>
+            <div class="cal-cell cal-level-4"></div>
+            <span>Więcej</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ==================== WIDOK 2: HISTORIA (OKNA 15M) ==================== -->
+    <div class="view-section" id="historyView">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Zapisane okna 15-minutowe (IndexedDB)</div>
+            <div class="panel-subtitle" style="margin-bottom:0;">
+              Firmware zapisuje tylko okna z aktywnością (brak rekordu ≠ potwierdzone zero). Rekordy o tym samym epoch UTC są sumowane.
+            </div>
+          </div>
+        </div>
+
+        <div class="diag-grid" style="margin: 12px 0;">
+          <div class="diag-card">
+            <div class="diag-title">Rekordy w bazie (koło)</div>
+            <div class="diag-value" id="histRecCount">0</div>
+          </div>
+          <div class="diag-card">
+            <div class="diag-title">Suma obrotów w historii</div>
+            <div class="diag-value" id="histRecSum">0</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Początek okna (lokalnie)</th>
+                <th>UTC</th>
+                <th>Obroty</th>
+                <th>Śr. RPM</th>
+                <th>Śr. km/h</th>
+                <th>Seq</th>
+              </tr>
+            </thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:10px; display:flex; gap:8px;">
+          <button id="btnLoadMoreRows" class="btn-main btn-soft" hidden>Pokaż starsze wiersze</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== WIDOK 3: USTAWIENIA I DANE ==================== -->
+    <div class="view-section" id="settingsView">
+
+      <!-- Motyw -->
+      <section class="panel">
+        <div class="panel-title">Motyw Aplikacji</div>
+        <div class="panel-subtitle">Wybierz wygląd interfejsu (zapisywany lokalnie)</div>
+        <div class="theme-switch-group">
+          <button class="theme-btn active" id="themeLightBtn">☀️ Jasny</button>
+          <button class="theme-btn" id="themeDarkBtn">🌙 Ciemny</button>
+        </div>
+      </section>
+
+      <!-- Średnica koła -->
+      <section class="panel">
+        <div class="panel-title">Parametry koła (średnica D)</div>
+        <div class="panel-subtitle">
+          Opcjonalna średnica koła w centymetrach (np. 28 cm). Bez podania średnicy aplikacja pokazuje obroty i RPM, nie wymyślając prędkości w km/h ani dystansu.
+        </div>
+        <div class="config-grid">
+          <label>
+            Średnica koła [cm]
+            <input type="number" id="diameterInput" min="1" max="200" step="0.5" placeholder="np. 28 (puste = brak)">
+          </label>
+        </div>
+        <p class="hint" id="diameterFormulaHint">
+          Wzór dla okna 15 min (900 s): śr. RPM = obroty / 15; szacowana śr. prędkość = obroty × π × D[m] / 900 × 3,6 km/h. Z agregatu 15-minutowego nie da się odtworzyć prędkości chwilowej.
+        </p>
+      </section>
+
+      <!-- Połączenie i Synchronizacja BLE -->
+      <section class="panel">
+        <div class="panel-title">Połączenie i synchronizacja BLE (protokół v2)</div>
+        <div class="panel-subtitle">Operacje GATT wykonywane są sekwencyjnie (najpierw NOTIFY HIST, potem KOMENDA).</div>
+
+        <div class="quick-actions" style="margin-top:8px;">
+          <button id="settingsConnectBtn" class="btn-main btn-accent">Połącz</button>
+          <button id="settingsDisconnectBtn" class="btn-main btn-danger" disabled>Rozłącz</button>
+        </div>
+
+        <div class="quick-actions" style="margin-top:8px;">
+          <button id="btnTime" class="btn-main btn-soft" disabled>Ustaw czas (UTC)</button>
+          <button id="btnSyncNew" class="btn-main btn-soft" disabled>Pobierz nowe (seq+1)</button>
+          <button id="btnSyncAll" class="btn-main btn-soft" disabled>Cała historia (odSeq=0)</button>
+        </div>
+
+        <div class="check-list">
+          <label class="check-item"><input type="checkbox" id="optTime"> Ustaw czas na kole po połączeniu (uint32 epoch UTC)</label>
+          <label class="check-item"><input type="checkbox" id="optSync"> Pobierz nowe rekordy po połączeniu (synchronizacja przyrostowa)</label>
+          <label class="check-item"><input type="checkbox" id="optLive"> Odświeżaj INFO co 2,5 s (utrzymuje aktywne połączenie)</label>
+          <label class="check-item"><input type="checkbox" id="optAll"> Pokaż wszystkie urządzenia BLE w oknie wyboru</label>
+        </div>
+
+        <p class="hint">
+          <strong>Czas reklamowania i uśpienia:</strong> Koło reklamuje się przez ok. 4 s co ok. 300 s (5 minut), a po połączeniu zasypia po 30 s bezczynności (zakręć kołem, aby je wybudzić). Na iPhone/iPad otwórz stronę w przeglądarce <strong>Bluefy</strong>; iOS nie utrzymuje połączenia BLE w tle po zamknięciu lub uśpieniu aplikacji.
+        </p>
+      </section>
+
+      <!-- Kopia zapasowa JSON i CSV (IndexedDB) -->
+      <section class="panel">
+        <div class="panel-title">Kopia zapasowa i eksport danych (IndexedDB)</div>
+        <div class="panel-subtitle">
+          Dane są przechowywane lokalnie w IndexedDB osobno dla każdego ID koła. Wyczyszczenie danych przeglądarki usuwa bazę — wykonuj regularnie kopię JSON.
+        </div>
+
+        <div class="backup-grid">
+          <button id="btnExportJson" class="btn-main btn-accent">⬇ Eksportuj JSON</button>
+          <button id="btnImportJson" class="btn-main btn-soft">⬆ Importuj JSON</button>
+          <button id="btnExportCsv" class="btn-main btn-soft">⬇ Eksportuj CSV</button>
+          <button id="btnClearLocal" class="btn-main btn-danger">🗑 Usuń lokalną kopię</button>
+        </div>
+        <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
+      </section>
+
+      <!-- Testowanie i Symulacja v2 -->
+      <section class="panel">
+        <div class="panel-title">Testowanie i symulacja protokołu v2</div>
+        <div class="panel-subtitle">
+          Generuje binarne ramki INFO (18 B) i HIST (10 B) dla wirtualnego koła <code>SIM00001</code> w IndexedDB, bez mieszania danych z prawdziwym kołem.
+        </div>
+        <button id="simulateBtn">▶ Symuluj pakiety protokołu v2</button>
+      </section>
+
+      <!-- Diagnostyka i Surowe Dane INFO -->
+      <section class="panel">
+        <div class="panel-title">Diagnostyka urządzenia i ramki INFO (18 B)</div>
+        <div class="panel-subtitle">Stan odczytany z charakterystyki INFO (little-endian, bez paddingu)</div>
+
+        <div class="diag-grid">
+          <div class="diag-card">
+            <div class="diag-title">ID koła (uint32)</div>
+            <div class="diag-value" id="diagDevId">—</div>
+          </div>
+          <div class="diag-card">
+            <div class="diag-title">Wersja protokołu</div>
+            <div class="diag-value" id="diagProto">—</div>
+          </div>
+          <div class="diag-card">
+            <div class="diag-title">Ostatni seq na kole</div>
+            <div class="diag-value" id="diagLastSeq">—</div>
+          </div>
+          <div class="diag-card">
+            <div class="diag-title">Bateria (szac. z V)</div>
+            <div class="diag-value" id="diagBattery">—</div>
+          </div>
+          <div class="diag-card">
+            <div class="diag-title">Czas na kole</div>
+            <div class="diag-value" id="diagDevTime">—</div>
+          </div>
+          <div class="diag-card">
+            <div class="diag-title">Różnica czasu / Pakiety</div>
+            <div class="diag-value" id="diagDrift">—</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 10px;">
+          <div class="diag-title">Surowy pakiet INFO (18 bajtów HEX):</div>
+          <div class="diag-value" id="diagRawHex" style="font-family: ui-monospace, monospace; font-size: 12px; margin-top: 3px;">Oczekiwanie na odczyt INFO...</div>
+        </div>
+      </section>
+
+      <!-- UUID Konfiguracja -->
+      <section class="panel">
+        <div class="panel-title">Konfiguracja UUID BLE</div>
+        <div class="panel-subtitle">Domyślne identyfikatory zgodne z firmware Echomotionv2</div>
+        <div class="config-grid">
+          <label>Service UUID <input type="text" id="serviceUuid" value="4fafc201-1fb5-459e-8fcc-c5c9c331914b"></label>
+          <label>INFO (READ, 18 B) <input type="text" id="infoUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26ac"></label>
+          <label>HIST (NOTIFY, 10 B) <input type="text" id="histUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26aa"></label>
+          <label>KOMENDA (WRITE, 4 B) <input type="text" id="cmdUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26ab"></label>
+          <label>CZAS (WRITE, 4 B) <input type="text" id="timeUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26a9"></label>
+        </div>
+      </section>
+
+      <!-- Logi -->
+      <section class="panel">
+        <div class="log-header">
+          <div>
+            <div class="panel-title">Logi zdarzeń BLE i IndexedDB</div>
+            <div class="panel-subtitle" style="margin-bottom:0;">Historia połączeń, synchronizacji i walidacji</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="log-count" id="logCount">0 wpisów</span>
+            <button id="btnClearLog" style="border:1px solid var(--border); background:var(--input-bg); color:var(--text-dim); border-radius:8px; padding:3px 8px; font-size:10px; font-weight:700; cursor:pointer;">Wyczyść</button>
+          </div>
+        </div>
+        <pre id="log"></pre>
+      </section>
+
+    </div>
+
+  </main>
+
+<script>
+'use strict';
+
+// ============================================================================
+// 1. STAŁE PROTOKOŁU ECHOMOTION V2
+// ============================================================================
+const NAME_PREFIX = 'Kolo';
+const PROTO_VERSION = 2;
+const INFO_LEN = 18;          // u8 ver, u32 id, u32 seq, u32 total, u8 bat, u32 epoch
+const REC_LEN = 10;           // u32 seq, u32 epoch, u16 count
+const END_SEQ = 0xFFFFFFFF;
+const MIN_VALID_EPOCH = 1700000000;
+const WINDOW_SEC = 900;       // 15 minut
+const POLL_MS = 2500;
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmt = n => Number(n).toLocaleString('pl-PL');
+const toHexBytes = dv => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength))
+  .map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+const idToHex = idNum => (idNum >>> 0).toString(16).padStart(8, '0').toUpperCase();
+
+// ============================================================================
+// 2. LOGOWANIE ZDARZEŃ
+// ============================================================================
+let logCount = 0;
+function log(msg, level = 'info') {
+  const logEl = $('log');
+  const line = document.createElement('span');
+  if (level === 'ok' || level === 'warn' || level === 'error') line.className = 'l-' + level;
+  const ts = new Date().toLocaleTimeString('pl-PL');
+  line.textContent = `[${ts}] ${msg}\n`;
+  logEl.appendChild(line);
+  while (logEl.childNodes.length > 350) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+  logCount++;
+  $('logCount').textContent = `${logCount} wpisów`;
+}
+
+// ============================================================================
+// 3. WARSTWA INDEXEDDB (OSOBNO DLA KAŻDEGO ID KOŁA)
+// ============================================================================
+const DB_NAME = 'EchomotionV2DB';
+const DB_VERSION = 1;
+let dbInstance = null;
+
+function openDB() {
+  if (dbInstance) return Promise.resolve(dbInstance);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = ev => {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains('devices')) {
+        db.createObjectStore('devices', { keyPath: 'idHex' });
+      }
+      if (!db.objectStoreNames.contains('records')) {
+        const recStore = db.createObjectStore('records', { keyPath: ['deviceId', 'seq'] });
+        recStore.createIndex('byDevice', 'deviceId', { unique: false });
+        recStore.createIndex('byDeviceEpoch', ['deviceId', 'epoch'], { unique: false });
+      }
+    };
+    req.onsuccess = () => {
+      dbInstance = req.result;
+      dbInstance.onversionchange = () => { dbInstance.close(); dbInstance = null; };
+      resolve(dbInstance);
+    };
+    req.onerror = () => reject(req.error || new Error('Błąd otwierania IndexedDB'));
+  });
+}
+
+async function dbGetAllDevices() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('devices', 'readonly');
+    const req = tx.objectStore('devices').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGetDevice(idHex) {
+  if (!idHex) return null;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('devices', 'readonly');
+    const req = tx.objectStore('devices').get(idHex);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbPutDevice(devObj) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('devices', 'readwrite');
+    tx.objectStore('devices').put(devObj);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function dbLoadRecordsForDevice(deviceId) {
+  const map = new Map();
+  if (!deviceId) return map;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('records', 'readonly');
+    const idx = tx.objectStore('records').index('byDevice');
+    const req = idx.openCursor(IDBKeyRange.only(deviceId));
+    req.onsuccess = ev => {
+      const cursor = ev.target.result;
+      if (cursor) {
+        const r = cursor.value;
+        map.set(r.seq, { seq: r.seq, epoch: r.epoch, count: r.count });
+        cursor.continue();
+      } else {
+        resolve(map);
+      }
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbPutRecordsBatch(deviceId, recordsArray) {
+  if (!deviceId || !recordsArray.length) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('records', 'readwrite');
+    const store = tx.objectStore('records');
+    for (const r of recordsArray) {
+      store.put({
+        deviceId,
+        seq: r.seq >>> 0,
+        epoch: r.epoch >>> 0,
+        count: r.count >>> 0
+      });
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function dbClearDeviceRecords(deviceId) {
+  if (!deviceId) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('records', 'readwrite');
+    const store = tx.objectStore('records');
+    const idx = store.index('byDevice');
+    const req = idx.openKeyCursor(IDBKeyRange.only(deviceId));
+    req.onsuccess = ev => {
+      const cursor = ev.target.result;
+      if (cursor) {
+        store.delete(cursor.primaryKey);
+        cursor.continue();
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ============================================================================
+// 4. USTAWIENIA UI I STAN APLIKACJI
+// ============================================================================
+const UI_PREFS_KEY = 'echomotion:uiPrefs:v2';
+const uiPrefs = Object.assign(
+  {
+    theme: 'light',
+    autoTime: true,
+    autoSync: true,
+    live: true,
+    showAll: false,
+    activeWheelId: ''
+  },
+  (() => { try { return JSON.parse(localStorage.getItem(UI_PREFS_KEY)) || {}; } catch { return {}; } })()
+);
+const saveUiPrefs = () => {
+  try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs)); } catch {}
+};
+
+const state = {
+  device: null,
+  ch: {},
+  connected: false,
+  opening: false,
+  userDisconnect: false,
+
+  devices: new Map(),     // idHex -> metadata z IndexedDB
+  activeIdHex: '',        // aktualnie przeglądane/połączone ID koła
+  records: new Map(),     // seq -> { seq, epoch, count } dla activeIdHex
+
+  liveInfo: null,         // ostatni zdekodowany INFO z aktywnej sesji BLE
+  connectTotal: null,     // licznik total w chwili nawiązania sesji
+  samples: [],            // próbki { t, total } do estymacji chwilowego RPM (ostatnie 60 s)
+  packetCount: 0,
+
+  syncing: false,
+  sync: null,
+  timeBusy: false,
+  pollTimer: null,
+  polling: false,
+  protoWarned: false,
+
+  activityMode: 'today',
+  selectedBarIdx: null,
+  tableLimit: 120
+};
+
+const hasBle = !!navigator.bluetooth;
+
+// Kolejka sekwencyjna operacji GATT
+let gattChain = Promise.resolve();
+function gattOp(fn) {
+  const next = gattChain.then(fn);
+  gattChain = next.catch(() => {});
+  return next;
+}
+const writeWithResponse = (ch, buf) =>
+  ch.writeValueWithResponse ? ch.writeValueWithResponse(buf) : ch.writeValue(buf);
+
+function activeDeviceMeta() {
+  return state.devices.get(state.activeIdHex) || null;
+}
+
+function getMaxSeq() {
+  let m = 0;
+  for (const seq of state.records.keys()) if (seq > m) m = seq;
+  return m;
+}
+
+// ============================================================================
+// 5. DEKODOWANIE PAKIETÓW PROTOKOŁU V2 (LITTLE-ENDIAN, BEZ PADDINGU)
+// ============================================================================
+function decodeInfoPacket(dv) {
+  if (dv.byteLength < INFO_LEN) {
+    throw new Error(`Pakiet INFO ma ${dv.byteLength} B, wymagane ${INFO_LEN} B.`);
+  }
+  const version = dv.getUint8(0);
+  const idNum = dv.getUint32(1, true);
+  const lastSeq = dv.getUint32(5, true);
+  const total = dv.getUint32(9, true);
+  const battery = dv.getUint8(13);
+  const epoch = dv.getUint32(14, true);
+
+  return {
+    version,
+    idNum,
+    idHex: idToHex(idNum),
+    lastSeq,
+    total,
+    battery,
+    epoch,
+    receivedAt: Date.now(),
+    rawHex: toHexBytes(new DataView(dv.buffer, dv.byteOffset, INFO_LEN))
+  };
+}
+
+// ============================================================================
+// 6. ZARZĄDZANIE KOŁAMI W INDEXEDDB
+// ============================================================================
+async function refreshDeviceList() {
+  const list = await dbGetAllDevices();
+  state.devices.clear();
+  for (const d of list) state.devices.set(d.idHex, d);
+
+  const sel = $('wheelSelector');
+  sel.innerHTML = '';
+
+  if (state.devices.size === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'Brak zapisanych';
+    sel.appendChild(opt);
+    state.activeIdHex = '';
+    return;
+  }
+
+  for (const [idHex, meta] of state.devices.entries()) {
+    const opt = document.createElement('option');
+    opt.value = idHex;
+    opt.textContent = meta.name && meta.name !== 'Kolo-Chomika'
+      ? `${idHex} (${meta.name})`
+      : idHex;
+    sel.appendChild(opt);
+  }
+
+  if (state.activeIdHex && state.devices.has(state.activeIdHex)) {
+    sel.value = state.activeIdHex;
+  } else if (uiPrefs.activeWheelId && state.devices.has(uiPrefs.activeWheelId)) {
+    state.activeIdHex = uiPrefs.activeWheelId;
+    sel.value = state.activeIdHex;
+  } else {
+    state.activeIdHex = state.devices.keys().next().value;
+    sel.value = state.activeIdHex;
+  }
+}
+
+async function selectActiveWheel(idHex) {
+  if (!idHex) {
+    state.activeIdHex = '';
+    state.records.clear();
+    renderAll();
+    return;
+  }
+  state.activeIdHex = idHex;
+  uiPrefs.activeWheelId = idHex;
+  saveUiPrefs();
+  state.tableLimit = 120;
+  state.selectedBarIdx = null;
+  state.records = await dbLoadRecordsForDevice(idHex);
+  const meta = activeDeviceMeta();
+  $('diameterInput').value = (meta && meta.diameterCm > 0) ? meta.diameterCm : '';
+  renderAll();
+}
+
+async function upsertDeviceMeta(idHex, patch) {
+  const existing = state.devices.get(idHex) || {
+    idHex,
+    idNum: parseInt(idHex, 16) || 0,
+    name: 'Kolo-Chomika',
+    protoVersion: PROTO_VERSION,
+    lastSeq: 0,
+    totalRevs: null,
+    deviceEpoch: 0,
+    battery: null,
+    batteryAt: null,
+    lastSyncAt: null,
+    diameterCm: ''
+  };
+  const updated = Object.assign({}, existing, patch);
+  state.devices.set(idHex, updated);
+  await dbPutDevice(updated);
+  await refreshDeviceList();
+  return updated;
+}
+
+// ============================================================================
+// 7. POŁĄCZENIE BLE I OBSŁUGA GATT (SEKWENCYJNIE)
+// ============================================================================
+function getUuids() {
+  return {
+    service: $('serviceUuid').value.trim(),
+    info: $('infoUuid').value.trim(),
+    hist: $('histUuid').value.trim(),
+    cmd: $('cmdUuid').value.trim(),
+    time: $('timeUuid').value.trim()
+  };
+}
+
+async function connectBle() {
+  if (!hasBle || state.opening || state.connected) return;
+  state.userDisconnect = false;
+  const u = getUuids();
+
+  try {
+    const opts = uiPrefs.showAll
+      ? { acceptAllDevices: true, optionalServices: [u.service] }
+      : { filters: [{ namePrefix: NAME_PREFIX }], optionalServices: [u.service] };
+
+    log('Otwieram wybór urządzenia BLE (koło rozgłasza się ok. 4 s co ~5 min; zakręć kołem, aby wybudzić)...');
+    const device = await navigator.bluetooth.requestDevice(opts);
+    await openBleSession(device);
+  } catch (err) {
+    if (err.name === 'NotFoundError') {
+      log('Anulowano wybór lub nie znaleziono koła. Wybudź koło ruchem albo zaznacz „Pokaż wszystkie urządzenia”.', 'warn');
+    } else {
+      log('Błąd wyboru BLE: ' + err.message, 'error');
+    }
+  }
+}
+
+async function openBleSession(device) {
+  if (state.opening || state.connected) return;
+  state.opening = true;
+
+  if (state.device !== device) {
+    if (state.device) state.device.removeEventListener('gattserverdisconnected', onBleDisconnected);
+    state.device = device;
+    device.addEventListener('gattserverdisconnected', onBleDisconnected);
+  }
+
+  setConnectionStatus('wait', 'Łączenie…');
+  updateButtons();
+
+  try {
+    const u = getUuids();
+    log(`Łączenie GATT z ${device.name || 'Kołem'}…`);
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(u.service);
+
+    const ch = state.ch = {};
+    ch.info = await service.getCharacteristic(u.info);
+    ch.hist = await service.getCharacteristic(u.hist);
+    ch.cmd  = await service.getCharacteristic(u.cmd);
+    ch.time = await service.getCharacteristic(u.time);
+
+    // Zgodnie ze specyfikacją: najpierw subskrybujemy NOTIFY dla HIST, dopiero potem komendy
+    ch.hist.addEventListener('characteristicvaluechanged', onHistNotify);
+    await gattOp(() => ch.hist.startNotifications());
+
+    state.connected = true;
+    state.opening = false;
+    state.samples = [];
+    state.connectTotal = null;
+    state.protoWarned = false;
+
+    setConnectionStatus('on', 'Połączono');
+    log('Połączono z GATT, nasłuch HIST NOTIFY aktywny.', 'ok');
+    updateButtons();
+
+    // Odczyt INFO
+    const info = await readInfo();
+    state.connectTotal = info.total;
+    renderAll();
+
+    // Opcjonalna synchronizacja czasu
+    if (uiPrefs.autoTime) {
+      await syncTime();
+    }
+
+    // Opcjonalna synchronizacja przyrostowa historii
+    if (uiPrefs.autoSync) {
+      await syncHistory(false);
+    }
+
+    startPolling();
+  } catch (err) {
+    state.opening = false;
+    log('Nie udało się nawiązać sesji GATT: ' + err.message, 'error');
+    try { if (device.gatt.connected) device.gatt.disconnect(); } catch {}
+    onBleDisconnected(null, true);
+  }
+}
+
+async function reconnectBle() {
+  if (!state.device || state.opening || state.connected) return;
+  state.userDisconnect = false;
+  for (let attempt = 1; attempt <= 6 && !state.connected && !state.userDisconnect; attempt++) {
+    try {
+      log(`Ponowne łączenie (${attempt}/6)…`);
+      await openBleSession(state.device);
+      return;
+    } catch {
+      await sleep(2500);
+    }
+  }
+  if (!state.connected) {
+    log('Nie udało się połączyć ponownie. Koło mogło uśpić BLE po 30 s bezczynności.', 'warn');
+  }
+}
+
+function disconnectBle() {
+  state.userDisconnect = true;
+  stopPolling();
+  if (state.device && state.device.gatt && state.device.gatt.connected) {
+    state.device.gatt.disconnect();
+  } else {
+    onBleDisconnected(null, true);
+  }
+  log('Rozłączono na żądanie użytkownika.');
+}
+
+function onBleDisconnected(_ev, silent = false) {
+  const wasConnected = state.connected;
+  state.connected = false;
+  stopPolling();
+  if (state.syncing) finishSync(false);
+  state.timeBusy = false;
+  setConnectionStatus('off', 'Rozłączono');
+  updateButtons();
+
+  if (wasConnected && !silent) {
+    log(
+      'Połączenie BLE zostało zakończone.' +
+      (uiPrefs.live ? '' : ' Bez odświeżania na żywo koło usypia po 30 s bez aktywności.'),
+      'warn'
+    );
+  }
+}
+
+// ============================================================================
+// 8. ODCZYT INFO (18 B) I ODŚWIEŻANIE NA ŻYWO
+// ============================================================================
+async function readInfo() {
+  const dv = await gattOp(() => state.ch.info.readValue());
+  state.packetCount++;
+  const info = decodeInfoPacket(dv);
+
+  if (info.version !== PROTO_VERSION && !state.protoWarned) {
+    state.protoWarned = true;
+    log(`Uwaga: wersja protokołu koła to ${info.version}, oczekiwano ${PROTO_VERSION}.`, 'warn');
+  }
+
+  const switchedWheel = info.idHex !== state.activeIdHex;
+  await upsertDeviceMeta(info.idHex, {
+    idNum: info.idNum,
+    name: (state.device && state.device.name) ? state.device.name : 'Kolo-Chomika',
+    protoVersion: info.version,
+    lastSeq: info.lastSeq,
+    totalRevs: info.total,
+    deviceEpoch: info.epoch,
+    battery: info.battery,
+    batteryAt: info.receivedAt
+  });
+
+  if (switchedWheel) {
+    state.activeIdHex = info.idHex;
+    uiPrefs.activeWheelId = info.idHex;
+    saveUiPrefs();
+    state.records = await dbLoadRecordsForDevice(info.idHex);
+    const meta = activeDeviceMeta();
+    $('diameterInput').value = (meta && meta.diameterCm > 0) ? meta.diameterCm : '';
+    log(`Załadowano koło ID ${info.idHex} z IndexedDB (${state.records.size} rekordów).`, 'ok');
+  }
+
+  state.liveInfo = info;
+  state.samples.push({ t: info.receivedAt, total: info.total });
+  const cutoff = info.receivedAt - 60000;
+  while (state.samples.length > 2 && state.samples[0].t < cutoff) {
+    state.samples.shift();
+  }
+
+  renderAll();
+  return info;
+}
+
+function startPolling() {
+  stopPolling();
+  if (!uiPrefs.live || !state.connected) return;
+  state.pollTimer = setInterval(async () => {
+    if (!state.connected || state.syncing || state.timeBusy || state.polling) return;
+    state.polling = true;
+    try {
+      await readInfo();
+    } catch {
+      // ewentualne rozłączenie obsłuży gattserverdisconnected
+    }
+    state.polling = false;
+  }, POLL_MS);
+}
+
+function stopPolling() {
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  state.pollTimer = null;
+  state.polling = false;
+}
+
+// ============================================================================
+// 9. SYNCHRONIZACJA CZASU (CZAS — WRITE, 4 B UINT32 LE)
+// ============================================================================
+async function syncTime() {
+  if (!state.connected || state.timeBusy) return;
+  state.timeBusy = true;
+  updateButtons();
+  try {
+    const epochSec = Math.floor(Date.now() / 1000);
+    if (epochSec < MIN_VALID_EPOCH) {
+      throw new Error(`Zegar systemowy urządzenia wskazuje niepoprawny czas (${epochSec} < ${MIN_VALID_EPOCH}).`);
+    }
+    const buf = new ArrayBuffer(4);
+    new DataView(buf).setUint32(0, epochSec >>> 0, true);
+    await gattOp(() => writeWithResponse(state.ch.time, buf));
+    log(`Zapisano czas UTC na kole: ${new Date(epochSec * 1000).toLocaleString('pl-PL')} (${epochSec}).`, 'ok');
+
+    await sleep(450);
+    const info = await readInfo();
+    if (info.epoch === 0) {
+      log('Koło nadal zgłasza epoch = 0 (brak synchronizacji czasu).', 'warn');
+    }
+  } catch (err) {
+    log('Błąd ustawiania czasu: ' + err.message, 'error');
+  } finally {
+    state.timeBusy = false;
+    updateButtons();
+  }
+}
+
+// ============================================================================
+// 10. SYNCHRONIZACJA HISTORII (KOMENDA 4 B + HIST NOTIFY 10 B Z OBSŁUGĄ MTU)
+// ============================================================================
+function armSyncTimeout(ms) {
+  const s = state.sync;
+  if (!s) return;
+  clearTimeout(s.timer);
+  s.timer = setTimeout(() => finishSync(false), ms);
+}
+
+async function flushSyncBatch(s) {
+  if (!s || !s.pendingBatch.length || !s.deviceId) return;
+  const batch = s.pendingBatch.splice(0, s.pendingBatch.length);
+  try {
+    await dbPutRecordsBatch(s.deviceId, batch);
+  } catch (err) {
+    log('Błąd zapisu częściowego transferu do IndexedDB: ' + err.message, 'error');
+  }
+}
+
+function onHistNotify(ev) {
+  const dv = ev.target.value;
+  state.packetCount++;
+  const chunk = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  const s = state.sync;
+
+  // Składanie bajtów na wypadek podziału paczek przez MTU
+  let buf;
+  if (s && s.rxTail && s.rxTail.length > 0) {
+    buf = new Uint8Array(s.rxTail.length + chunk.length);
+    buf.set(s.rxTail, 0);
+    buf.set(chunk, s.rxTail.length);
+    s.rxTail = null;
+  } else {
+    buf = chunk;
+  }
+
+  const targetDeviceId = s ? s.deviceId : state.activeIdHex;
+  const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let offset = 0;
+  let endMarkerReceived = false;
+  const adHocBatch = [];
+
+  while (offset + REC_LEN <= buf.length) {
+    const seq = view.getUint32(offset, true);
+    if (seq === END_SEQ) {
+      endMarkerReceived = true;
+      offset += REC_LEN;
+      break;
+    }
+    const epoch = view.getUint32(offset + 4, true);
+    const count = view.getUint16(offset + 8, true);
+    offset += REC_LEN;
+
+    if (s) {
+      s.receivedCount++;
+      if (s.firstSeq === null || seq < s.firstSeq) s.firstSeq = seq;
+    }
+
+    if (targetDeviceId && !state.records.has(seq)) {
+      const rec = { seq, epoch, count };
+      state.records.set(seq, rec);
+      if (s) {
+        s.addedCount++;
+        s.pendingBatch.push(rec);
+      } else {
+        adHocBatch.push(rec);
+      }
+    }
+  }
+
+  const leftover = buf.length - offset;
+  if (leftover > 0 && !endMarkerReceived) {
+    if (s) {
+      s.rxTail = buf.slice(offset);
+    } else {
+      log(`Odebrano niepełną ramkę HIST (${leftover} B poza sesją sync).`, 'warn');
+    }
+  }
+
+  if (s) {
+    if (s.pendingBatch.length >= 25) {
+      flushSyncBatch(s);
+    }
+    if (endMarkerReceived) {
+      finishSync(true);
+    } else {
+      armSyncTimeout(6500);
+    }
+  } else if (adHocBatch.length > 0 && targetDeviceId) {
+    dbPutRecordsBatch(targetDeviceId, adHocBatch).catch(() => {});
+    scheduleRender();
+  }
+}
+
+async function finishSync(complete) {
+  const s = state.sync;
+  if (!s) return;
+  clearTimeout(s.timer);
+  state.sync = null;
+  state.syncing = false;
+
+  await flushSyncBatch(s);
+
+  if (s.deviceId) {
+    await upsertDeviceMeta(s.deviceId, { lastSyncAt: Date.now() });
+  }
+
+  if (complete) {
+    if (s.receivedCount === 0) {
+      log('Brak nowych rekordów. Firmware tworzy rekord po zamknięciu 15-min okna z obrotami i zsynchronizowanym czasem.', 'ok');
+    } else {
+      log(`Synchronizacja zakończona: odebrano ${s.receivedCount} rekordów (${s.addedCount} nowych w IndexedDB).`, 'ok');
+    }
+    if (s.requestedFrom > 0 && s.firstSeq !== null && s.firstSeq > s.requestedFrom) {
+      log(
+        `Luka w historii: żądano od seq ${s.requestedFrom}, koło zaczęło od seq ${s.firstSeq} ` +
+        `(najstarsze rekordy zostały usunięte przez kompakcję pamięci na kole).`,
+        'warn'
+      );
+    }
+  } else {
+    log(
+      `Transfer przerwany przed znacznikiem końca (0xFFFFFFFF). Zapisano ${s.addedCount} nowych rekordów w IndexedDB — uruchom ponownie, aby dokończyć.`,
+      'warn'
+    );
+  }
+
+  s.resolve(complete);
+  scheduleRender();
+  updateButtons();
+}
+
+async function syncHistory(fullSync = false) {
+  if (!state.connected || state.syncing) return false;
+  if (!state.activeIdHex) await readInfo();
+
+  const deviceId = state.activeIdHex;
+  let localMax = getMaxSeq();
+
+  if (state.liveInfo && state.liveInfo.lastSeq < localMax) {
+    const resetOk = confirm(
+      `Koło zgłasza mniejszy numer seq (${state.liveInfo.lastSeq}) niż lokalna baza IndexedDB (${localMax}). ` +
+      `Prawdopodobnie pamięć koła została zresetowana.\n\nUsunąć lokalną kopię dla koła ${deviceId} i pobrać historię od zera?`
+    );
+    if (resetOk) {
+      await dbClearDeviceRecords(deviceId);
+      state.records.clear();
+      localMax = 0;
+      fullSync = true;
+    }
+  }
+
+  const fromSeq = (!fullSync && localMax > 0) ? (localMax + 1) : 0;
+
+  state.syncing = true;
+  updateButtons();
+
+  let resolveDone;
+  const donePromise = new Promise(r => { resolveDone = r; });
+
+  state.sync = {
+    deviceId,
+    requestedFrom: fromSeq,
+    receivedCount: 0,
+    addedCount: 0,
+    firstSeq: null,
+    rxTail: null,
+    pendingBatch: [],
+    timer: null,
+    resolve: resolveDone
+  };
+
+  armSyncTimeout(12000);
+
+  try {
+    const cmdBuf = new ArrayBuffer(4);
+    new DataView(cmdBuf).setUint32(0, fromSeq >>> 0, true);
+    log(`Wysyłam KOMENDĘ pobrania historii: odSeq = ${fromSeq}${fromSeq === 0 ? ' (cała dostępna historia)' : ' (przyrostowo)'}.`);
+    await gattOp(() => writeWithResponse(state.ch.cmd, cmdBuf));
+  } catch (err) {
+    log('Błąd wysyłania KOMENDY: ' + err.message, 'error');
+    await finishSync(false);
+  }
+
+  const ok = await donePromise;
+  if (state.connected && !state.timeBusy) {
+    try { await readInfo(); } catch {}
+  }
+  return ok;
+}
+
+// ============================================================================
+// 11. OBLICZENIA I AGREGACJA DANYCH (SUMOWANIE PO EPOCH, RPM, KM/H)
+// ============================================================================
+function getDiameterMeters() {
+  const meta = activeDeviceMeta();
+  const cm = meta ? parseFloat(meta.diameterCm) : NaN;
+  return (cm > 0) ? (cm / 100) : null;
+}
+
+// Agreguje rekordy z tym samym epoch UTC (zgodnie z regułą uint16 splitting)
+function getAggregatedWindows() {
+  const byEpoch = new Map();
+  for (const r of state.records.values()) {
+    const prev = byEpoch.get(r.epoch);
+    if (prev) {
+      prev.count += r.count;
+      prev.seqs.push(r.seq);
+    } else {
+      byEpoch.set(r.epoch, { epoch: r.epoch, count: r.count, seqs: [r.seq] });
+    }
+  }
+  return [...byEpoch.values()].sort((a, b) => b.epoch - a.epoch);
+}
+
+function localDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function calcWindowMetrics(revs, diameterMeters) {
+  const rpm = revs / 15; // 15-minutowe okno = 15 min
+  if (diameterMeters && diameterMeters > 0) {
+    const distMeters = revs * Math.PI * diameterMeters;
+    const speedKmh = (revs * Math.PI * diameterMeters / WINDOW_SEC) * 3.6;
+    return { rpm, distMeters, speedKmh };
+  }
+  return { rpm, distMeters: null, speedKmh: null };
+}
+
+function formatDistance(meters) {
+  if (meters === null || meters === undefined) return '—';
+  if (meters >= 1000) return `${(meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 2 })} km`;
+  return `${Math.round(meters)} m`;
+}
+
+// ============================================================================
+// 12. RENDEROWANIE UI: MONITOR, WYKRESY, KALENDARZ, TABELA, DIAGNOSTYKA
+// ============================================================================
+function setConnectionStatus(kind, label) {
+  $('statusDot').className = 'dot dot-' + kind;
+  $('statusText').textContent = label;
+}
+
+function updateButtons() {
+  const c = state.connected;
+  const busy = state.syncing || state.timeBusy;
+
+  $('inlineConnectBtn').hidden = c;
+  $('inlineConnectBtn').disabled = c || state.opening || !hasBle;
+
+  $('inlineReconnectBtn').hidden = !(state.device && !c && !state.opening);
+  $('inlineSyncBtn').hidden = !c;
+  $('inlineSyncBtn').disabled = !c || busy;
+  $('inlineTimeBtn').hidden = !c;
+  $('inlineTimeBtn').disabled = !c || busy;
+  $('inlineDisconnectBtn').hidden = !c;
+
+  $('settingsConnectBtn').disabled = c || state.opening || !hasBle;
+  $('settingsDisconnectBtn').disabled = !c;
+  $('btnTime').disabled = !c || busy;
+  $('btnSyncNew').disabled = !c || busy;
+  $('btnSyncAll').disabled = !c || busy;
+
+  const hasRecs = state.records.size > 0;
+  $('btnExportCsv').disabled = !hasRecs;
+  $('btnClearLocal').disabled = !state.activeIdHex;
+}
+
+function renderHeroAndStats() {
+  const meta = activeDeviceMeta();
+  const info = state.liveInfo;
+  const dMeters = getDiameterMeters();
+
+  // Bateria (z INFO lub zapisana z ostatniego odczytu w IndexedDB)
+  const batPct = info ? info.battery : (meta ? meta.battery : null);
+  const batAt = info ? info.receivedAt : (meta ? meta.batteryAt : null);
+  const badge = $('batteryBadge');
+
+  if (batPct !== null && batPct !== undefined) {
+    badge.hidden = false;
+    $('batteryText').textContent = `${batPct}%`;
+    const fill = $('batteryFill');
+    fill.style.width = `${Math.min(100, Math.max(0, batPct))}%`;
+    fill.classList.remove('low', 'mid');
+    if (batPct <= 20) fill.classList.add('low');
+    else if (batPct <= 50) fill.classList.add('mid');
+
+    if (batAt) {
+      const dt = new Date(batAt);
+      const isToday = localDateKey(dt) === localDateKey(new Date());
+      $('batteryTimeText').textContent = isToday
+        ? `odczyt ${dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`
+        : `odczyt ${dt.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })}`;
+    } else {
+      $('batteryTimeText').textContent = 'szacunek z V';
+    }
+  } else {
+    badge.hidden = true;
+  }
+
+  // Suma obrotów dzisiaj (na podstawie okien HIST)
+  const todayKey = localDateKey(new Date());
+  const windows = getAggregatedWindows();
+  let todayRevs = 0;
+  let todayMaxWinRevs = 0;
+  let todayWinCount = 0;
+
+  for (const w of windows) {
+    if (localDateKey(new Date(w.epoch * 1000)) === todayKey) {
+      todayRevs += w.count;
+      todayWinCount++;
+      if (w.count > todayMaxWinRevs) todayMaxWinRevs = w.count;
+    }
+  }
+
+  $('valueBig').textContent = fmt(todayRevs);
+  if (!state.activeIdHex) {
+    $('valueNote').textContent = 'Połącz się z kołem lub zaimportuj kopię JSON.';
+  } else if (todayWinCount > 0) {
+    $('valueNote').textContent = `Zarejestrowano ${todayWinCount} aktywnych okien 15-min dzisiaj.`;
+  } else {
+    $('valueNote').textContent = 'Brak zamkniętych okien z aktywnością dzisiaj.';
+  }
+
+  // 1. Przebieg całkowity koła (z INFO — nie wyliczany z lokalnego HIST)
+  const totalDevice = info ? info.total : (meta ? meta.totalRevs : null);
+  $('valueTotal').textContent = totalDevice !== null && totalDevice !== undefined ? fmt(totalDevice) : '—';
+  if (info && state.connectTotal !== null) {
+    $('valueDeltaSession').textContent = `od połączenia: +${fmt(info.total - state.connectTotal)}`;
+  } else {
+    $('valueDeltaSession').textContent = meta && meta.lastSyncAt
+      ? `sync: ${new Date(meta.lastSyncAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`
+      : 'stan licznika urządzenia';
+  }
+
+  // 2. Dystans dziś (tylko gdy podano średnicę D)
+  if (dMeters) {
+    const distM = todayRevs * Math.PI * dMeters;
+    $('valueDistance').textContent = formatDistance(distM);
+    $('valueDiameterHint').textContent = `średnica Ø ${(dMeters * 100).toFixed(1).replace('.0', '')} cm`;
+  } else {
+    $('valueDistance').textContent = '—';
+    $('valueDiameterHint').textContent = 'brak średnicy D';
+  }
+
+  // 3. Prędkość: na żywo (ostatnie 60 s z INFO) lub ostatnie okno 15-min
+  if (state.connected && state.samples.length >= 2) {
+    const first = state.samples[0];
+    const last = state.samples[state.samples.length - 1];
+    const dtSec = (last.t - first.t) / 1000;
+    $('lblSpeedNow').textContent = 'Tempo na żywo (60 s)';
+    if (dtSec >= 3) {
+      const liveRpm = ((last.total - first.total) / dtSec) * 60;
+      $('valueSpeed').textContent = `${liveRpm.toFixed(1)} obr/min`;
+      if (dMeters) {
+        const liveKmh = (liveRpm * Math.PI * dMeters * 60) / 1000;
+        $('valueSpeedSub').textContent = `ok. ${liveKmh.toFixed(2)} km/h`;
+      } else {
+        $('valueSpeedSub').textContent = 'podaj Ø dla km/h';
+      }
+    } else {
+      $('valueSpeed').textContent = '—';
+      $('valueSpeedSub').textContent = 'zbieram próbki...';
+    }
+  } else {
+    $('lblSpeedNow').textContent = 'Ostatnie okno (15 min)';
+    if (windows.length > 0) {
+      const latest = windows[0];
+      const m = calcWindowMetrics(latest.count, dMeters);
+      $('valueSpeed').textContent = `${m.rpm.toFixed(1)} obr/min`;
+      $('valueSpeedSub').textContent = m.speedKmh !== null
+        ? `śr. ${m.speedKmh.toFixed(2)} km/h (${latest.count} obr.)`
+        : `${latest.count} obr. / 15 min`;
+    } else {
+      $('valueSpeed').textContent = '—';
+      $('valueSpeedSub').textContent = 'brak rekordów HIST';
+    }
+  }
+
+  // 4. Maksymalne okno 15-min dzisiaj (średnia z 15 min, nie prędkość chwilowa)
+  if (todayMaxWinRevs > 0) {
+    const mMax = calcWindowMetrics(todayMaxWinRevs, dMeters);
+    $('valueMaxWindow').textContent = `${mMax.rpm.toFixed(1)} obr/min`;
+    $('valueMaxWindowSub').textContent = mMax.speedKmh !== null
+      ? `śr. ${mMax.speedKmh.toFixed(2)} km/h (${todayMaxWinRevs} obr.)`
+      : `${todayMaxWinRevs} obr. w 15 min`;
+  } else {
+    $('valueMaxWindow').textContent = '—';
+    $('valueMaxWindowSub').textContent = 'brak danych z dziś';
+  }
+}
+
+// Wykresy (Dziś nocny 12–11, Okna 15m, Tydzień, Miesiąc)
+const NOCNA_GODZINY = [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const DNI_TYG = ['Ndz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'];
+
+function renderActivityChart() {
+  const container = $('chartContainer');
+  container.innerHTML = '';
+  const mode = state.activityMode;
+  const now = new Date();
+  const dMeters = getDiameterMeters();
+  let items = [];
+
+  if (mode === 'today') {
+    $('chartRangeLabel').textContent = 'Dziś (12:00 → 11:00)';
+    const todayKey = localDateKey(now);
+    const hourly = new Array(24).fill(0);
+    const hourlyWins = new Array(24).fill(0);
+
+    for (const r of state.records.values()) {
+      const dt = new Date(r.epoch * 1000);
+      if (localDateKey(dt) === todayKey) {
+        const h = dt.getHours();
+        hourly[h] += r.count;
+        hourlyWins[h]++;
+      }
+    }
+
+    items = NOCNA_GODZINY.map((h, idx) => {
+      let label = '';
+      if (h === 0) label = '00:00';
+      else if (h === 12 && idx === 0) label = '12:00';
+      else if (h === 18) label = '18h';
+      else if (h === 6) label = '06h';
+      else if (h === 11) label = '11h';
+
+      return {
+        label,
+        val: hourly[h],
+        hasRecords: hourlyWins[h] > 0,
+        isMidnight: h === 0,
+        isHighlight: h === 0,
+        detail: `${String(h).padStart(2, '0')}:00–${String(h).padStart(2, '0')}:59`,
+        windowMinutes: 60
+      };
+    });
+  } else if (mode === 'windows') {
+    $('chartRangeLabel').textContent = 'Ostatnie 24 h (okna 15 min)';
+    const curSlot = Math.floor(Date.now() / (WINDOW_SEC * 1000)) * WINDOW_SEC;
+    const slotMap = new Map();
+    for (const r of state.records.values()) {
+      slotMap.set(r.epoch, (slotMap.get(r.epoch) || 0) + r.count);
+    }
+
+    for (let i = 95; i >= 0; i--) {
+      const slotEpoch = curSlot - i * WINDOW_SEC;
+      const dt = new Date(slotEpoch * 1000);
+      const val = slotMap.get(slotEpoch) || 0;
+      const isHourMark = dt.getMinutes() === 0 && (dt.getHours() % 4 === 0);
+      items.push({
+        label: isHourMark ? dt.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : '',
+        val,
+        hasRecords: slotMap.has(slotEpoch),
+        isMidnight: dt.getHours() === 0 && dt.getMinutes() === 0,
+        isHighlight: dt.getHours() === 0 && dt.getMinutes() === 0,
+        detail: dt.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        windowMinutes: 15
+      });
+    }
+  } else if (mode === 'week') {
+    $('chartRangeLabel').textContent = 'Bieżący tydzień (Pn–Ndz)';
+    const daily = new Map();
+    for (const r of state.records.values()) {
+      const k = localDateKey(new Date(r.epoch * 1000));
+      daily.set(k, (daily.get(k) || 0) + r.count);
+    }
+    const dow = now.getDay();
+    const diffToMon = dow === 0 ? -6 : 1 - dow;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMon);
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const k = localDateKey(d);
+      items.push({
+        label: DNI_TYG[d.getDay()],
+        val: daily.get(k) || 0,
+        hasRecords: daily.has(k),
+        isMidnight: false,
+        isHighlight: k === localDateKey(now),
+        detail: `${DNI_TYG[d.getDay()]} ${d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })}`,
+        windowMinutes: null
+      });
+    }
+  } else {
+    $('chartRangeLabel').textContent = 'Bieżący miesiąc';
+    const daily = new Map();
+    for (const r of state.records.values()) {
+      const k = localDateKey(new Date(r.epoch * 1000));
+      daily.set(k, (daily.get(k) || 0) + r.count);
+    }
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month, day);
+      const k = localDateKey(d);
+      items.push({
+        label: (day === 1 || day % 5 === 0) ? String(day) : '',
+        val: daily.get(k) || 0,
+        hasRecords: daily.has(k),
+        isMidnight: false,
+        isHighlight: k === localDateKey(now),
+        detail: d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        windowMinutes: null
+      });
+    }
+  }
+
+  const maxVal = Math.max(...items.map(i => i.val), 1);
+  const showTopNumbers = items.length <= 31;
+
+  items.forEach((item, idx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'bar-wrapper' + (state.selectedBarIdx === idx ? ' selected' : '');
+    const pct = item.val > 0 ? Math.max((item.val / maxVal) * 100, 6) : 0;
+
+    wrap.innerHTML = `
+      ${(showTopNumbers && item.val > 0) ? `<span class="bar-val">${item.val}</span>` : ''}
+      <div class="bar ${item.val > 0 ? 'has-value' : ''} ${item.isMidnight ? 'is-midnight' : ''}" style="height:${pct}%"></div>
+      <span class="bar-lbl ${item.isHighlight ? 'highlight' : ''}">${item.label}</span>
+    `;
+
+    const inspect = () => {
+      state.selectedBarIdx = idx;
+      container.querySelectorAll('.bar-wrapper').forEach((el, j) => el.classList.toggle('selected', j === idx));
+      if (!item.hasRecords || item.val === 0) {
+        $('chartInspector').innerHTML = `<span><strong>${item.detail}</strong>: brak zarejestrowanych obrotów</span><span>0 obr.</span>`;
+        return;
+      }
+      let extra = `${fmt(item.val)} obr.`;
+      if (item.windowMinutes === 15) {
+        const m = calcWindowMetrics(item.val, dMeters);
+        extra += ` · śr. ${m.rpm.toFixed(1)} RPM`;
+        if (m.speedKmh !== null) extra += ` (${m.speedKmh.toFixed(2)} km/h)`;
+      } else if (dMeters) {
+        extra += ` · ${formatDistance(item.val * Math.PI * dMeters)}`;
+      }
+      $('chartInspector').innerHTML = `<span><strong>${item.detail}</strong></span><span>${extra}</span>`;
+    };
+
+    wrap.addEventListener('pointerenter', inspect);
+    wrap.addEventListener('click', inspect);
+    container.appendChild(wrap);
+  });
+}
+
+// Kalendarz Heatmapa (26 tygodni — różowy gradient z Index.html)
+const MIES_SKROT = ['Sty', 'Lut', 'Mar', 'Kwi', 'Maj', 'Cze', 'Lip', 'Sie', 'Wrz', 'Paź', 'Lis', 'Gru'];
+const CAL_WEEKS = 26;
+
+function levelFor(count, maxCount) {
+  if (!count || count <= 0 || maxCount <= 0) return 0;
+  const ratio = count / maxCount;
+  if (ratio > 0.75) return 4;
+  if (ratio > 0.50) return 3;
+  if (ratio > 0.25) return 2;
+  return 1;
+}
+
+function renderCalendarHeatmap() {
+  const container = $('calendarGrid');
+  container.innerHTML = '';
+
+  const dailyTotals = new Map();
+  for (const r of state.records.values()) {
+    const k = localDateKey(new Date(r.epoch * 1000));
+    dailyTotals.set(k, (dailyTotals.get(k) || 0) + r.count);
+  }
+
+  let maxCount = 0;
+  for (const v of dailyTotals.values()) if (v > maxCount) maxCount = v;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const euDay = (today.getDay() + 6) % 7;
+  const mondayThisWeek = new Date(today);
+  mondayThisWeek.setDate(today.getDate() - euDay);
+
+  const startDate = new Date(mondayThisWeek);
+  startDate.setDate(mondayThisWeek.getDate() - (CAL_WEEKS - 1) * 7);
+
+  let sum26w = 0;
+  let lastMonth = -1;
+  const dMeters = getDiameterMeters();
+
+  for (let w = 0; w < CAL_WEEKS; w++) {
+    for (let d = 0; d < 7; d++) {
+      const cellDate = new Date(startDate);
+      cellDate.setDate(startDate.getDate() + w * 7 + d);
+
+      const cell = document.createElement('div');
+      cell.className = 'cal-cell';
+      cell.style.gridColumn = String(w + 1);
+      cell.style.gridRow = String(d + 2);
+
+      if (cellDate > today) {
+        cell.classList.add('cal-future');
+      } else {
+        const key = localDateKey(cellDate);
+        const count = dailyTotals.get(key) || 0;
+        sum26w += count;
+        const lvl = levelFor(count, maxCount);
+        if (lvl > 0) cell.classList.add(`cal-level-${lvl}`);
+
+        const showCellInfo = () => {
+          const dateStr = cellDate.toLocaleDateString('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+          if (count === 0) {
+            $('calTip').textContent = `${dateStr}: brak zarejestrowanych rekordów`;
+          } else {
+            const distPart = dMeters ? ` (${formatDistance(count * Math.PI * dMeters)})` : '';
+            $('calTip').textContent = `${dateStr}: ${fmt(count)} obr.${distPart}`;
+          }
+        };
+        cell.addEventListener('pointerenter', showCellInfo);
+        cell.addEventListener('click', showCellInfo);
+      }
+
+      container.appendChild(cell);
+
+      if (d === 0 && cellDate.getMonth() !== lastMonth) {
+        lastMonth = cellDate.getMonth();
+        const label = document.createElement('span');
+        label.className = 'cal-month-label';
+        label.textContent = MIES_SKROT[cellDate.getMonth()];
+        label.style.gridColumn = String(w + 1);
+        label.style.gridRow = '1';
+        container.appendChild(label);
+      }
+    }
+  }
+
+  $('calTotal30d').textContent = sum26w > 0 ? `26 tyg.: ${fmt(sum26w)} obr.` : '';
+}
+
+// Tabela 15-minutowych okien (Widok Historia)
+function renderHistoryTable() {
+  const tbody = $('historyRows');
+  tbody.innerHTML = '';
+
+  const windows = getAggregatedWindows();
+  const totalRevs = windows.reduce((acc, w) => acc + w.count, 0);
+  $('histRecCount').textContent = fmt(state.records.size);
+  $('histRecSum').textContent = fmt(totalRevs);
+
+  if (windows.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'empty-row';
+    td.textContent = 'Brak rekordów dla wybranego koła. Połącz z kołem i pobierz historię lub zaimportuj plik JSON.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    $('btnLoadMoreRows').hidden = true;
+    return;
+  }
+
+  const dMeters = getDiameterMeters();
+  const frag = document.createDocumentFragment();
+  const visible = windows.slice(0, state.tableLimit);
+
+  for (const w of visible) {
+    const tr = document.createElement('tr');
+    const localStr = new Date(w.epoch * 1000).toLocaleString('pl-PL', {
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+    const utcStr = new Date(w.epoch * 1000).toISOString().slice(11, 16) + ' UTC';
+    const m = calcWindowMetrics(w.count, dMeters);
+    const speedStr = m.speedKmh !== null ? m.speedKmh.toFixed(2) : '—';
+    const seqStr = w.seqs.length > 1 ? `${w.seqs[0]}…${w.seqs[w.seqs.length - 1]}` : String(w.seqs[0]);
+
+    for (const val of [localStr, utcStr, fmt(w.count), m.rpm.toFixed(1), speedStr, seqStr]) {
+      const td = document.createElement('td');
+      td.textContent = val;
+      tr.appendChild(td);
+    }
+    frag.appendChild(tr);
+  }
+
+  tbody.appendChild(frag);
+  $('btnLoadMoreRows').hidden = windows.length <= state.tableLimit;
+  if (windows.length > state.tableLimit) {
+    $('btnLoadMoreRows').textContent = `Pokaż więcej (${visible.length} z ${fmt(windows.length)})`;
+  }
+}
+
+// Diagnostyka (Widok Ustawienia)
+function renderDiagnostics() {
+  const meta = activeDeviceMeta();
+  const info = state.liveInfo;
+
+  $('diagDevId').textContent = state.activeIdHex || '—';
+  $('diagProto').textContent = info
+    ? `v${info.version}`
+    : (meta && meta.protoVersion ? `v${meta.protoVersion}` : '—');
+  $('diagLastSeq').textContent = info
+    ? fmt(info.lastSeq)
+    : (meta && meta.lastSeq ? fmt(meta.lastSeq) : '—');
+
+  const batPct = info ? info.battery : (meta ? meta.battery : null);
+  const batAt = info ? info.receivedAt : (meta ? meta.batteryAt : null);
+  $('diagBattery').textContent = batPct !== null && batPct !== undefined
+    ? `${batPct}% (${batAt ? new Date(batAt).toLocaleString('pl-PL') : 'zapisano'})`
+    : 'Brak odczytu';
+
+  const epoch = info ? info.epoch : (meta ? meta.deviceEpoch : 0);
+  if (epoch && epoch > 0) {
+    $('diagDevTime').textContent = new Date(epoch * 1000).toLocaleString('pl-PL');
+    if (info) {
+      const drift = epoch - Math.round(info.receivedAt / 1000);
+      $('diagDrift').textContent = `${drift >= 0 ? '+' : ''}${drift} s · ${state.packetCount} pak.`;
+    } else {
+      $('diagDrift').textContent = `ostatni znany · ${state.packetCount} pak.`;
+    }
+  } else {
+    $('diagDevTime').textContent = '0 (brak synchronizacji)';
+    $('diagDrift').textContent = `${state.packetCount} pakietów`;
+  }
+
+  $('diagRawHex').textContent = info ? info.rawHex : 'Brak bieżącej ramki INFO w tej sesji.';
+}
+
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    renderAll();
+  });
+}
+
+function renderAll() {
+  renderHeroAndStats();
+  renderActivityChart();
+  renderCalendarHeatmap();
+  renderHistoryTable();
+  renderDiagnostics();
+  updateButtons();
+}
+
+// ============================================================================
+// 13. EKSPORT / IMPORT JSON (Z WALIDACJĄ I SCALANIEM) ORAZ CSV
+// ============================================================================
+function exportJsonBackup() {
+  if (!state.activeIdHex) {
+    alert('Brak aktywnego koła do wyeksportowania.');
+    return;
+  }
+  const meta = activeDeviceMeta() || { idHex: state.activeIdHex };
+  const recordsSorted = [...state.records.values()]
+    .sort((a, b) => a.seq - b.seq)
+    .map(r => ({ seq: r.seq, epoch: r.epoch, count: r.count }));
+
+  const payload = {
+    format: 'echomotion-v2-backup',
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    device: {
+      idHex: meta.idHex,
+      idNum: meta.idNum || parseInt(meta.idHex, 16) || 0,
+      name: meta.name || 'Kolo-Chomika',
+      protoVersion: meta.protoVersion || PROTO_VERSION,
+      lastSeq: meta.lastSeq || getMaxSeq(),
+      totalRevs: meta.totalRevs ?? null,
+      battery: meta.battery ?? null,
+      batteryAt: meta.batteryAt ?? null,
+      diameterCm: meta.diameterCm ?? ''
+    },
+    records: recordsSorted
+  };
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const dateTag = localDateKey(new Date());
+  a.download = `echomotion-${state.activeIdHex}-${dateTag}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  log(`Wyeksportowano kopię JSON dla koła ${state.activeIdHex} (${recordsSorted.length} rekordów).`, 'ok');
+}
+
+async function importJsonBackup(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    if (!data || data.format !== 'echomotion-v2-backup' || !data.device || !Array.isArray(data.records)) {
+      throw new Error('Nieprawidłowy format pliku kopii JSON (wymagany format echomotion-v2-backup).');
+    }
+    const idHex = String(data.device.idHex || '').trim().toUpperCase();
+    if (!/^[0-9A-F]{8}$/.test(idHex)) {
+      throw new Error('Niepoprawne ID koła w pliku JSON (oczekiwano 8 znaków HEX).');
+    }
+
+    const validRecords = [];
+    for (const item of data.records) {
+      if (!item || typeof item !== 'object') continue;
+      const seq = Number(item.seq);
+      const epoch = Number(item.epoch);
+      const count = Number(item.count);
+      if (
+        Number.isInteger(seq) && seq > 0 && seq < END_SEQ &&
+        Number.isInteger(epoch) && epoch > 0 &&
+        Number.isInteger(count) && count >= 0 && count <= 65535
+      ) {
+        validRecords.push({ seq, epoch, count });
+      }
+    }
+
+    const existingRecords = await dbLoadRecordsForDevice(idHex);
+    const toInsert = [];
+    for (const r of validRecords) {
+      if (!existingRecords.has(r.seq)) {
+        existingRecords.set(r.seq, r);
+        toInsert.push(r);
+      }
+    }
+
+    const existingMeta = state.devices.get(idHex);
+    await upsertDeviceMeta(idHex, {
+      idNum: parseInt(idHex, 16),
+      name: data.device.name || (existingMeta ? existingMeta.name : 'Kolo-Chomika'),
+      protoVersion: Number(data.device.protoVersion) || PROTO_VERSION,
+      lastSeq: Math.max(Number(data.device.lastSeq) || 0, existingMeta ? (existingMeta.lastSeq || 0) : 0),
+      totalRevs: data.device.totalRevs ?? (existingMeta ? existingMeta.totalRevs : null),
+      battery: data.device.battery ?? (existingMeta ? existingMeta.battery : null),
+      batteryAt: data.device.batteryAt ?? (existingMeta ? existingMeta.batteryAt : null),
+      diameterCm: (existingMeta && existingMeta.diameterCm) ? existingMeta.diameterCm : (data.device.diameterCm || '')
+    });
+
+    if (toInsert.length > 0) {
+      await dbPutRecordsBatch(idHex, toInsert);
+    }
+
+    await selectActiveWheel(idHex);
+    log(
+      `Import JSON zakończony dla ID ${idHex}: dodano ${toInsert.length} nowych rekordów, ` +
+      `pominięto ${validRecords.length - toInsert.length} duplikatów.`,
+      'ok'
+    );
+  } catch (err) {
+    log('Błąd importu JSON: ' + err.message, 'error');
+    alert('Nie udało się zaimportować pliku JSON:\n' + err.message);
+  }
+}
+
+function exportCsvBackup() {
+  if (state.records.size === 0) return;
+  const dMeters = getDiameterMeters();
+  const rows = [...state.records.values()].sort((a, b) => a.seq - b.seq);
+  const header = ['device_id', 'seq', 'epoch_utc', 'czas_utc', 'czas_lokalny', 'obroty', 'sr_rpm_15m', 'sr_kmh_15m'];
+  const lines = [header.join(',')];
+
+  for (const r of rows) {
+    const m = calcWindowMetrics(r.count, dMeters);
+    lines.push([
+      state.activeIdHex,
+      r.seq,
+      r.epoch,
+      new Date(r.epoch * 1000).toISOString(),
+      `"${new Date(r.epoch * 1000).toLocaleString('pl-PL')}"`,
+      r.count,
+      m.rpm.toFixed(2),
+      m.speedKmh !== null ? m.speedKmh.toFixed(2) : ''
+    ].join(','));
+  }
+
+  const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `echomotion-${state.activeIdHex}-${localDateKey(new Date())}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  log(`Wyeksportowano CSV dla koła ${state.activeIdHex} (${rows.length} rekordów).`, 'ok');
+}
+
+async function clearActiveWheelLocalCopy() {
+  if (!state.activeIdHex) return;
+  const ok = confirm(
+    `Usunąć lokalną kopię rekordów w IndexedDB dla koła ${state.activeIdHex}?\n` +
+    `Pamięć samego koła pozostanie nietknięta.`
+  );
+  if (!ok) return;
+
+  await dbClearDeviceRecords(state.activeIdHex);
+  state.records.clear();
+  log(`Usunięto lokalną kopię rekordów w IndexedDB dla koła ${state.activeIdHex}.`, 'warn');
+  renderAll();
+}
+
+// ============================================================================
+// 14. SYMULACJA PROTOKOŁU V2 (WIRTUALNE KOŁO SIM00001)
+// ============================================================================
+let simInterval = null;
+let simSeq = 1;
+let simTotal = 4200;
+
+async function toggleSimulation() {
+  const btn = $('simulateBtn');
+  if (simInterval) {
+    clearInterval(simInterval);
+    simInterval = null;
+    btn.classList.remove('active');
+    btn.textContent = '▶ Symuluj pakiety protokołu v2';
+    log('Zatrzymano symulację protokołu v2.');
+    return;
+  }
+
+  const SIM_ID = 'SIM00001';
+  await upsertDeviceMeta(SIM_ID, {
+    idNum: 0x51A00001,
+    name: 'Kolo-Symulacja',
+    protoVersion: 2,
+    diameterCm: 28
+  });
+  await selectActiveWheel(SIM_ID);
+
+  // Jeśli baza symulatora jest pusta, wygeneruj kilka realistycznych nocnych okien 15-min
+  if (state.records.size === 0) {
+    const nowSlot = Math.floor(Date.now() / (WINDOW_SEC * 1000)) * WINDOW_SEC;
+    const seedBatch = [];
+    for (let i = 16; i >= 1; i--) {
+      const ep = nowSlot - i * WINDOW_SEC;
+      const h = new Date(ep * 1000).getHours();
+      if (h >= 21 || h <= 5 || i <= 3) {
+        const cnt = Math.floor(180 + Math.random() * 420);
+        simTotal += cnt;
+        seedBatch.push({ seq: simSeq++, epoch: ep, count: cnt });
+      }
+    }
+    if (seedBatch.length > 0) {
+      await dbPutRecordsBatch(SIM_ID, seedBatch);
+      state.records = await dbLoadRecordsForDevice(SIM_ID);
+    }
+  } else {
+    simSeq = getMaxSeq() + 1;
+  }
+
+  btn.classList.add('active');
+  btn.textContent = '■ Zatrzymaj symulację';
+  log('Uruchomiono symulację binarnych ramek INFO (18 B) i HIST (10 B) na kole SIM00001.', 'ok');
+
+  simInterval = setInterval(async () => {
+    const delta = Math.floor(Math.random() * 6) + 2;
+    simTotal += delta;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const slotEpoch = Math.floor(nowSec / WINDOW_SEC) * WINDOW_SEC;
+
+    // Zbuduj prawdziwą 18-bajtową ramkę INFO (little-endian)
+    const infoBuf = new ArrayBuffer(INFO_LEN);
+    const infoDv = new DataView(infoBuf);
+    infoDv.setUint8(0, PROTO_VERSION);
+    infoDv.setUint32(1, 0x51A00001, true);
+    infoDv.setUint32(5, simSeq, true);
+    infoDv.setUint32(9, simTotal, true);
+    infoDv.setUint8(13, 88);
+    infoDv.setUint32(14, nowSec, true);
+
+    const decoded = decodeInfoPacket(infoDv);
+    state.packetCount++;
+    state.liveInfo = decoded;
+    state.samples.push({ t: decoded.receivedAt, total: decoded.total });
+    if (state.samples.length > 20) state.samples.shift();
+
+    // Zaktualizuj bieżące okno w symulatorze
+    const rec = { seq: simSeq++, epoch: slotEpoch, count: delta * 15 };
+    state.records.set(rec.seq, rec);
+    await dbPutRecordsBatch(SIM_ID, [rec]);
+    await upsertDeviceMeta(SIM_ID, {
+      lastSeq: rec.seq,
+      totalRevs: simTotal,
+      deviceEpoch: nowSec,
+      battery: 88,
+      batteryAt: decoded.receivedAt
+    });
+
+    renderAll();
+  }, 1500);
+}
+
+// ============================================================================
+// 15. INICJALIZACJA UI I ZDARZEŃ
+// ============================================================================
+function applyTheme(theme) {
+  const dark = theme === 'dark';
+  if (dark) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    $('themeDarkBtn').classList.add('active');
+    $('themeLightBtn').classList.remove('active');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1c1217');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    $('themeLightBtn').classList.add('active');
+    $('themeDarkBtn').classList.remove('active');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', '#fff4f7');
+  }
+  uiPrefs.theme = dark ? 'dark' : 'light';
+  saveUiPrefs();
+}
+
+async function checkBluetoothBanner() {
+  const bar = $('supportBar');
+  if (!hasBle) {
+    bar.textContent = window.isSecureContext
+      ? '✕ Brak Web Bluetooth w tej przeglądarce. Na iPhone/iPad otwórz stronę w aplikacji Bluefy.'
+      : '✕ Web Bluetooth wymaga połączenia HTTPS (lub localhost).';
+    bar.classList.add('bad');
+    return;
+  }
+  try {
+    if (navigator.bluetooth.getAvailability) {
+      const ok = await navigator.bluetooth.getAvailability();
+      bar.textContent = ok
+        ? '✓ Web Bluetooth gotowy (protokół Echomotion v2 · IndexedDB).'
+        : '✕ Adapter Bluetooth jest wyłączony.';
+      bar.classList.add(ok ? 'ok' : 'bad');
+    } else {
+      bar.textContent = '✓ Web Bluetooth dostępny (protokół Echomotion v2 · IndexedDB).';
+      bar.classList.add('ok');
+    }
+  } catch {
+    bar.textContent = '✓ Web Bluetooth dostępny.';
+    bar.classList.add('ok');
+  }
+}
+
+async function init() {
+  applyTheme(uiPrefs.theme);
+  await checkBluetoothBanner();
+
+  // Nawigacja zakładek
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.view;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.view-section').forEach(v => v.classList.toggle('active', v.id === target));
+    });
+  });
+
+  // Zakładki wykresu
+  document.querySelectorAll('.chart-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activityMode = btn.dataset.mode;
+      state.selectedBarIdx = null;
+      document.querySelectorAll('.chart-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      $('chartInspector').innerHTML = '<span>Dotknij lub najedź na słupek, aby zobaczyć szczegóły.</span>';
+      renderActivityChart();
+    });
+  });
+
+  // Motyw
+  $('themeLightBtn').addEventListener('click', () => applyTheme('light'));
+  $('themeDarkBtn').addEventListener('click', () => applyTheme('dark'));
+
+  // Opcje BLE
+  $('optTime').checked = uiPrefs.autoTime;
+  $('optSync').checked = uiPrefs.autoSync;
+  $('optLive').checked = uiPrefs.live;
+  $('optAll').checked = uiPrefs.showAll;
+
+  $('optTime').onchange = e => { uiPrefs.autoTime = e.target.checked; saveUiPrefs(); };
+  $('optSync').onchange = e => { uiPrefs.autoSync = e.target.checked; saveUiPrefs(); };
+  $('optAll').onchange  = e => { uiPrefs.showAll  = e.target.checked; saveUiPrefs(); };
+  $('optLive').onchange = e => {
+    uiPrefs.live = e.target.checked;
+    saveUiPrefs();
+    if (state.connected) {
+      if (uiPrefs.live) startPolling();
+      else {
+        stopPolling();
+        log('Wyłączono odświeżanie INFO na żywo — koło uśpi się po 30 s bezczynności.', 'warn');
+      }
+    }
+  };
+
+  // Zmiana średnicy koła (per deviceId w IndexedDB)
+  $('diameterInput').addEventListener('input', async e => {
+    if (!state.activeIdHex) return;
+    const val = e.target.value.trim();
+    const num = parseFloat(val);
+    await upsertDeviceMeta(state.activeIdHex, {
+      diameterCm: (val !== '' && num > 0) ? num : ''
+    });
+    renderAll();
+  });
+
+  // Przełączanie kół w IndexedDB
+  $('wheelSelector').addEventListener('change', async e => {
+    await selectActiveWheel(e.target.value);
+  });
+
+  // Przyciski BLE
+  $('inlineConnectBtn').onclick = connectBle;
+  $('inlineReconnectBtn').onclick = reconnectBle;
+  $('inlineSyncBtn').onclick = () => syncHistory(false);
+  $('inlineTimeBtn').onclick = syncTime;
+  $('inlineDisconnectBtn').onclick = disconnectBle;
+
+  $('settingsConnectBtn').onclick = connectBle;
+  $('settingsDisconnectBtn').onclick = disconnectBle;
+  $('btnTime').onclick = syncTime;
+  $('btnSyncNew').onclick = () => syncHistory(false);
+  $('btnSyncAll').onclick = () => syncHistory(true);
+
+  // Kopia zapasowa JSON & CSV
+  $('btnExportJson').onclick = exportJsonBackup;
+  $('btnImportJson').onclick = () => $('jsonFileInput').click();
+  $('jsonFileInput').onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importJsonBackup(f);
+    e.target.value = '';
+  };
+  $('btnExportCsv').onclick = exportCsvBackup;
+  $('btnClearLocal').onclick = clearActiveWheelLocalCopy;
+
+  // Tabela, symulacja, logi
+  $('btnLoadMoreRows').onclick = () => { state.tableLimit += 200; renderHistoryTable(); };
+  $('simulateBtn').onclick = toggleSimulation;
+  $('btnClearLog').onclick = () => {
+    $('log').textContent = '';
+    logCount = 0;
+    $('logCount').textContent = '0 wpisów';
+  };
+
+  // Inicjalizacja IndexedDB
+  try {
+    await openDB();
+    await refreshDeviceList();
+    if (state.activeIdHex) {
+      await selectActiveWheel(state.activeIdHex);
+      log(`Wczytano z IndexedDB koło ${state.activeIdHex} (${state.records.size} rekordów).`, 'ok');
+    } else {
+      renderAll();
+      log('IndexedDB gotowe. Kliknij „Połącz z kołem”, aby pobrać dane.');
+    }
+  } catch (err) {
+    log('Błąd inicjalizacji IndexedDB: ' + err.message, 'error');
+    renderAll();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
