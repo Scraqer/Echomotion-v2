@@ -14,7 +14,7 @@ constexpr uint32_t MAX_ROZMIAR_HISTORII = 100000; // Zabezpieczenie przed zapeln
 
 // Stałe czasowe okien i reklamy
 constexpr uint32_t OKNO_SEKUNDY = 900;              // 15 minut
-constexpr uint32_t CZAS_REKLAMY_S = 300;            // Wybudzenie timerem co 5 minut
+constexpr uint32_t CZAS_REKLAMY_S = 60;             // Wybudzenie timerem co 1 minutę
 constexpr uint32_t CZAS_TRWANIA_REKLAMY_MS = 4000;  // 4 sekundy reklamy przed uśpieniem
 constexpr uint32_t BEZCZYNNOSC_TIMEOUT_MS = 30000;  // 30s bezczynności po połączeniu
 

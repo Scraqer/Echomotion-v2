@@ -51,7 +51,7 @@ ZMIANY (protokół v2, wszystko little-endian, struct packed):
    - Wybudzenie kontaktronem: tylko zlicz obrót w RTC (okno, licznik),
      BEZ uruchamiania BLE, bez zapisu do LittleFS, wróć do snu jak
      najszybciej (po debounce).
-   - Dodatkowe wybudzenie timerem co CZAS_REKLAMY_S (domyślnie 300 s,
+   - Dodatkowe wybudzenie timerem co CZAS_REKLAMY_S (domyślnie 60 s,
      stała w config.h). Przy wybudzeniu z timera lub resecie: flush okna,
      uruchom BLE, reklamuj ~4 s. Jeśli ktoś się połączył, zostań do
      rozłączenia lub 30 s bezczynności. Potem sen.

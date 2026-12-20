@@ -1443,7 +1443,7 @@ async function connectBle() {
       ? { acceptAllDevices: true, optionalServices: [u.service] }
       : { filters: [{ namePrefix: NAME_PREFIX }], optionalServices: [u.service] };
 
-    log('Otwieram wybór urządzenia BLE (koło rozgłasza się ok. 4 s co ~5 min; zakręć kołem, aby wybudzić)...');
+    log('Otwieram wybór urządzenia BLE (koło rozgłasza się ok. 4 s co ~1 min; zakręć kołem, aby wybudzić)...');
     const device = await navigator.bluetooth.requestDevice(opts);
     await openBleSession(device);
   } catch (err) {
@@ -1510,28 +1510,30 @@ async function openBleSession(device) {
     }
 
     startPolling();
+    return true;
   } catch (err) {
     state.opening = false;
     log('Nie udało się nawiązać sesji GATT: ' + err.message, 'error');
     try { if (device.gatt.connected) device.gatt.disconnect(); } catch {}
     onBleDisconnected(null, true);
+    return false;
   }
 }
 
 async function reconnectBle() {
   if (!state.device || state.opening || state.connected) return;
   state.userDisconnect = false;
-  for (let attempt = 1; attempt <= 6 && !state.connected && !state.userDisconnect; attempt++) {
+  for (let attempt = 1; attempt <= 24 && !state.connected && !state.userDisconnect; attempt++) {
     try {
-      log(`Ponowne łączenie (${attempt}/6)…`);
-      await openBleSession(state.device);
-      return;
+      log(`Ponowne łączenie (${attempt}/24)…`);
+      if (await openBleSession(state.device)) return;
     } catch {
-      await sleep(2500);
+      log(`Próba ponownego połączenia ${attempt} nie powiodła się.`, 'warn');
     }
+    if (!state.connected && !state.userDisconnect) await sleep(2500);
   }
   if (!state.connected) {
-    log('Nie udało się połączyć ponownie. Koło mogło uśpić BLE po 30 s bezczynności.', 'warn');
+    log('Nie udało się połączyć ponownie. Sprawdź, czy koło jest w zasięgu i poczekaj na kolejne reklamowanie BLE.', 'warn');
   }
 }
 
