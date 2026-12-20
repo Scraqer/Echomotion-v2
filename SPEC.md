@@ -23,7 +23,7 @@ ZACHOWANE Z ORYGINAŁU (bez zmian):
 - NVS: namespace "kolo", klucz "obroty". RTC_DATA_ATTR jak w oryginale.
 - Callbacki BLE tylko ustawiają flagi volatile, praca w loop().
 
-ZMIANY (protokół v2, wszystko little-endian, struct packed):
+ZMIANY (protokół v3, wszystko little-endian, struct packed; format rekordów v2 pozostaje bez zmian):
 1. Rekord historii (10 B): {uint32 seq; uint32 epoch; uint16 liczba}.
    seq rośnie o 1 od 1 i nigdy się nie powtarza. Dopisujemy do
    /historia.bin. Po odczycie NIC nie jest kasowane.
@@ -34,14 +34,16 @@ ZMIANY (protokół v2, wszystko little-endian, struct packed):
    rekordu w pliku, a gdy plik pusty, wartość z NVS.
 3. ID urządzenia: losowe uint32 (esp_random), generowane raz, zapisane
    w NVS ("idUrz"), nigdy nie zmieniane.
-4. Nowa charakterystyka KOMENDA (WRITE): uint32 od_seq. Po zapisie
-   płytka (w loop(), nie w callbacku) wysyła przez HIST notify rekordy
-   o seq >= od_seq, w paczkach dopasowanych do MTU, potem rekord
-   końca z seq = 0xFFFFFFFF. Jeśli od_seq jest starszy niż najstarszy
-   rekord, zaczyna od najstarszego (telefon wykryje lukę po seq).
+4. KOMENDA (WRITE) v3: 12 bajtów — magic 0x33564C42, od_seq i docelowy
+   last_seq, uint32 little-endian. Płytka (w loop(), nie w callbacku)
+   wysyła maksymalnie 64 rekordy od od_seq do last_seq, po czym znacznik
+   strony seq=0xFFFFFFFF, epoch=najstarszy dostępny seq, liczba=rekordów
+   w stronie. Telefon zapisuje i sprawdza stronę przed żądaniem następnej.
+   Starszy klient może wysłać dotychczasowe 4 bajty od_seq; firmware
+   odpowiada pełnym strumieniem zakończonym znacznikiem z epoch=liczba=0.
    Dotychczasowy mechanizm offsetu w NVS ("ostOffset") USUWAMY.
    Zasubskrybowanie HIST nie wysyła już automatycznie niczego.
-5. Nowa charakterystyka INFO (READ): {uint8 wersja=2; uint32 id;
+5. Nowa charakterystyka INFO (READ): {uint8 wersja=3; uint32 id;
    uint32 ostatniSeq; uint32 licznikObrotow; uint8 bateriaProc;
    uint32 epochTeraz (0 jeśli czas niezsynchronizowany)}.
 6. Reklama BLE: w danych producenta (company id 0xFFFF): wersja(1),
@@ -51,16 +53,21 @@ ZMIANY (protokół v2, wszystko little-endian, struct packed):
    - Wybudzenie kontaktronem: tylko zlicz obrót w RTC (okno, licznik),
      BEZ uruchamiania BLE, bez zapisu do LittleFS, wróć do snu jak
      najszybciej (po debounce).
-   - Dodatkowe wybudzenie timerem co CZAS_REKLAMY_S (domyślnie 300 s,
-     stała w config.h). Przy wybudzeniu z timera lub resecie: flush okna,
-     uruchom BLE, reklamuj ~4 s. Jeśli ktoś się połączył, zostań do
-     rozłączenia lub 30 s bezczynności. Potem sen.
-   - Flush okna do pliku: gdy okno się zamknęło, przed reklamą i przed
+   - Po uruchomieniu BLE reklamuje stale, gdy nie ma połączenia; interwał
+     reklamy wynosi 500 ms. Nie przechodź w deep sleep po zakończeniu okna
+     reklamowania — w tym trybie nie ma przerwy reklamowej.
+   - Po połączeniu pozostań aktywny; po 120 s bez aktywności GATT rozłącz
+     klienta i natychmiast wróć do ciągłej reklamy. Nie usypiaj aktywnego
+     połączenia.
+   - Budżet średniego poboru wynosi 2,9–3,8 mA. Dopiero jeśli pomiar
+     średniego poboru przekroczy ten budżet, rozważ fallback: reklama przez
+     2 s co 15 s. Tego trybu teraz nie implementuj.
+   - Flush okna do pliku: gdy okno się zamknęło, przed obsługą BLE i przed
      wysyłką historii (nie przy każdym wybudzeniu kontaktronem).
    - Sprawdź w dokumentacji ESP-IDF, czy timer i GPIO wakeup mogą być
      włączone naraz na ESP32-C6. Jeśli nie, napisz to i zaproponuj
      obejście, nie zgaduj.
-8. Wersja protokołu = 2 w INFO i reklamie.
+8. Wersja protokołu = 3 w INFO i reklamie.
 
 STRUKTURA:
 firmware/

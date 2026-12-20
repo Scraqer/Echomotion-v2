@@ -1,5 +1,6 @@
 #include "Historia.h"
-#include "Dziennik.h"
+#include "config.h"
+#include <esp_heap_caps.h>
 
 bool Historia::sprawdzSekwencje() {
     if (!LittleFS.exists(sciezkaPliku)) return true;
@@ -85,37 +86,83 @@ bool Historia::naprawUcietyPlik() {
 }
 
 bool Historia::wykonajKompakcje(uint32_t& outOstatniSeq) {
-    std::vector<Rekord> calosc;
-    if (!wczytajWszystkie(calosc)) return false;
-    if (calosc.empty()) {
+    const uint32_t wolnyHeap = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    const uint32_t najwiekszyBlok =
+        heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    if (wolnyHeap < MIN_WOLNY_HEAP_HISTORII ||
+        najwiekszyBlok < MIN_WOLNY_HEAP_HISTORII) {
+        Serial.printf("Blad: za malo wolnego heap do kompakcji (%lu B, blok %lu B).\n",
+                      static_cast<unsigned long>(wolnyHeap),
+                      static_cast<unsigned long>(najwiekszyBlok));
+        return false;
+    }
+
+    size_t rozmiar;
+    if (!pobierzRozmiarPliku(rozmiar) ||
+        rozmiar % sizeof(Rekord) != 0) return false;
+    const size_t liczbaRekordow = rozmiar / sizeof(Rekord);
+    if (liczbaRekordow == 0) {
         outOstatniSeq = ostatniSeqNVS;
         return pref.putUInt("ostSeq", outOstatniSeq) == sizeof(outOstatniSeq);
     }
 
-    const std::vector<Rekord> zachowane =
-        Dziennik::wykonajKompakcje(calosc, outOstatniSeq);
+    File zrodlo = LittleFS.open(sciezkaPliku, "r");
+    if (!zrodlo) return false;
+    const size_t pominRekordow = liczbaRekordow / 2;
+    if (!zrodlo.seek(pominRekordow * sizeof(Rekord))) {
+        zrodlo.close();
+        return false;
+    }
+
     File tmp = LittleFS.open(sciezkaTmp, "w");
-    if (!tmp) return false;
+    if (!tmp) {
+        zrodlo.close();
+        return false;
+    }
+
+    Rekord bufor[32];
+    size_t pozostalo = liczbaRekordow - pominRekordow;
+    uint32_t poprzedniSeq = 0;
     bool zapisPoprawny = true;
-    for (size_t i = 0; i < zachowane.size(); ++i) {
-        if (tmp.write(reinterpret_cast<const uint8_t*>(&zachowane[i]),
-                      sizeof(Rekord)) != sizeof(Rekord)) {
+    outOstatniSeq = 0;
+    while (pozostalo > 0) {
+        const size_t wBuforze =
+            pozostalo < 32 ? pozostalo : 32;
+        const size_t bajty = wBuforze * sizeof(Rekord);
+        if (zrodlo.read(reinterpret_cast<uint8_t*>(bufor), bajty) != bajty) {
             zapisPoprawny = false;
             break;
         }
-        if (i % 50 == 0) yield();
+        for (size_t i = 0; i < wBuforze; ++i) {
+            if (bufor[i].seq == 0 || bufor[i].seq == 0xFFFFFFFF ||
+                (poprzedniSeq != 0 && bufor[i].seq != poprzedniSeq + 1)) {
+                zapisPoprawny = false;
+                break;
+            }
+            poprzedniSeq = bufor[i].seq;
+        }
+        if (!zapisPoprawny ||
+            tmp.write(reinterpret_cast<const uint8_t*>(bufor), bajty) != bajty) {
+            zapisPoprawny = false;
+            break;
+        }
+        outOstatniSeq = bufor[wBuforze - 1].seq;
+        pozostalo -= wBuforze;
+        yield();
     }
+    zrodlo.close();
     const size_t rozmiarTmp = tmp.size();
     tmp.close();
     if (!zapisPoprawny ||
-        rozmiarTmp != zachowane.size() * sizeof(Rekord) ||
-        !zamienZPlikuTymczasowego()) {
+        rozmiarTmp != (liczbaRekordow - pominRekordow) * sizeof(Rekord)) {
         LittleFS.remove(sciezkaTmp);
         return false;
     }
     if (pref.putUInt("ostSeq", outOstatniSeq) != sizeof(outOstatniSeq)) {
+        LittleFS.remove(sciezkaTmp);
         return false;
     }
+    if (!zamienZPlikuTymczasowego()) return false;
     ostatniSeqNVS = outOstatniSeq;
     return true;
 }

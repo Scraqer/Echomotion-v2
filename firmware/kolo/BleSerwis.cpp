@@ -7,11 +7,11 @@
 namespace {
 portMUX_TYPE bleStanMux = portMUX_INITIALIZER_UNLOCKED;
 
-uint32_t odczytajUint32LE(const std::string& dane) {
-    return static_cast<uint32_t>(static_cast<uint8_t>(dane[0])) |
-           (static_cast<uint32_t>(static_cast<uint8_t>(dane[1])) << 8) |
-           (static_cast<uint32_t>(static_cast<uint8_t>(dane[2])) << 16) |
-           (static_cast<uint32_t>(static_cast<uint8_t>(dane[3])) << 24);
+uint32_t odczytajUint32LE(const std::string& dane, size_t offset = 0) {
+    return static_cast<uint32_t>(static_cast<uint8_t>(dane[offset])) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(dane[offset + 1])) << 8) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(dane[offset + 2])) << 16) |
+           (static_cast<uint32_t>(static_cast<uint8_t>(dane[offset + 3])) << 24);
 }
 }
 
@@ -60,11 +60,17 @@ class KomendaCallbacki : public NimBLECharacteristicCallbacks {
     void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& connInfo) override {
         const std::string dane = characteristic->getValue();
         bleSerwis.ostatniaAktywnoscMs = millis();
-        if (dane.size() != sizeof(uint32_t)) return;
+        const bool stronicowana = dane.size() == 12;
+        if (dane.size() != sizeof(uint32_t) && !stronicowana) return;
+        if (stronicowana &&
+            odczytajUint32LE(dane) != BLE_KOMENDA_STRONY_MAGIC) return;
 
         portENTER_CRITICAL(&bleStanMux);
-        bleSerwis.komendaOdSeq = odczytajUint32LE(dane);
+        bleSerwis.komendaOdSeq = odczytajUint32LE(dane, stronicowana ? 4 : 0);
+        bleSerwis.komendaDoSeq =
+            stronicowana ? odczytajUint32LE(dane, 8) : UINT32_MAX - 1;
         bleSerwis.komendaUchwyt = connInfo.getConnHandle();
+        bleSerwis.komendaStronicowana = stronicowana;
         bleSerwis.flagNowaKomenda = true;
         portEXIT_CRITICAL(&bleStanMux);
     }
@@ -83,7 +89,8 @@ BleSerwis::BleSerwis()
       pCharKomenda(nullptr), pCharHist(nullptr), polaczonyHandle(0),
       subskrybowaneUchwyty{}, ostatniaAktualizacjaReklamyMs(0),
       reklamaZainicjalizowana(false), flagNowyCzas(false), nowyCzasEpoch(0),
-      flagNowaKomenda(false), komendaOdSeq(0), komendaUchwyt(0),
+      flagNowaKomenda(false), komendaOdSeq(0), komendaDoSeq(0),
+      komendaUchwyt(0), komendaStronicowana(false),
       czyPolaczony(false), czyHistSubskrybowana(false), ostatniaAktywnoscMs(0) {
     subskrybowaneUchwyty.fill(BLE_HS_CONN_HANDLE_NONE);
 }
@@ -107,7 +114,20 @@ bool BleSerwis::inicjalizuj() {
     pCharCzas->setCallbacks(new CzasCallbacki());
     pCharKomenda->setCallbacks(new KomendaCallbacki());
     pCharHist->setCallbacks(new HistCallbacki());
+    NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
+    if (!advertising) return false;
+    advertising->setAdvertisingInterval(BLE_INTERWAL_REKLAMY);
     return service->start();
+}
+
+bool BleSerwis::rozlaczBezczynnegoKlienta() {
+    if (!pServer) return false;
+    uint16_t uchwyt;
+    portENTER_CRITICAL(&bleStanMux);
+    const bool polaczony = czyPolaczony;
+    uchwyt = polaczonyHandle;
+    portEXIT_CRITICAL(&bleStanMux);
+    return polaczony && pServer->disconnect(uchwyt);
 }
 
 void BleSerwis::zglosPolaczenie(uint16_t uchwyt) {
@@ -127,6 +147,7 @@ void BleSerwis::zglosRozlaczenie(uint16_t uchwyt, uint8_t pozostalePolaczenia) {
     }
     if (flagNowaKomenda && komendaUchwyt == uchwyt) {
         flagNowaKomenda = false;
+        komendaStronicowana = false;
     }
     czyHistSubskrybowana = false;
     for (uint16_t subskrybowany : subskrybowaneUchwyty) {
@@ -172,21 +193,27 @@ bool BleSerwis::pobierzNowyCzas(uint32_t& epoch) {
     return nowy;
 }
 
-bool BleSerwis::pobierzKomende(uint32_t& odSeq, uint16_t& uchwyt) {
+bool BleSerwis::pobierzKomende(uint32_t& odSeq, uint32_t& doSeq,
+                               uint16_t& uchwyt, bool& stronicowana) {
     portENTER_CRITICAL(&bleStanMux);
     const bool nowa = flagNowaKomenda;
     if (nowa) {
         odSeq = komendaOdSeq;
+        doSeq = komendaDoSeq;
         uchwyt = komendaUchwyt;
+        stronicowana = komendaStronicowana;
     }
     portEXIT_CRITICAL(&bleStanMux);
     return nowa;
 }
 
-bool BleSerwis::skonsumujKomende(uint32_t odSeq, uint16_t uchwyt) {
+bool BleSerwis::skonsumujKomende(uint32_t odSeq, uint32_t doSeq,
+                                 uint16_t uchwyt, bool stronicowana) {
     portENTER_CRITICAL(&bleStanMux);
     const bool aktualna = flagNowaKomenda &&
-                          komendaOdSeq == odSeq && komendaUchwyt == uchwyt;
+                          komendaOdSeq == odSeq && komendaDoSeq == doSeq &&
+                          komendaUchwyt == uchwyt &&
+                          komendaStronicowana == stronicowana;
     if (aktualna) flagNowaKomenda = false;
     portEXIT_CRITICAL(&bleStanMux);
     return aktualna;

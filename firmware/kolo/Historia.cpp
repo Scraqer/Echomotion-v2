@@ -110,29 +110,65 @@ bool Historia::dopiszRekord(const Rekord& rec) {
     return true;
 }
 
-bool Historia::wczytajWszystkie(std::vector<Rekord>& lista) {
-    lista.clear();
+bool Historia::czytajStroneOdSeq(uint32_t odSeq, uint32_t doSeq,
+                                 Rekord* rekordy, size_t pojemnosc,
+                                 size_t& liczba, uint32_t& najstarszySeq) {
+    liczba = 0;
+    najstarszySeq = 0;
+    if (!rekordy || pojemnosc == 0) return false;
     if (!LittleFS.exists(sciezkaPliku)) return true;
+
     File f = LittleFS.open(sciezkaPliku, "r");
     if (!f) return false;
+    const size_t rozmiar = f.size();
+    if (rozmiar % sizeof(Rekord) != 0) {
+        f.close();
+        return false;
+    }
+    if (rozmiar == 0) {
+        f.close();
+        return true;
+    }
 
-    Rekord rec;
-    while (f.available()) {
-        if (f.read(reinterpret_cast<uint8_t*>(&rec), sizeof(rec)) != sizeof(rec)) {
+    Rekord pierwszy;
+    if (f.read(reinterpret_cast<uint8_t*>(&pierwszy), sizeof(pierwszy)) !=
+        sizeof(pierwszy)) {
+        f.close();
+        return false;
+    }
+    najstarszySeq = pierwszy.seq;
+    const uint32_t startSeq =
+        odSeq == 0 || odSeq < najstarszySeq ? najstarszySeq : odSeq;
+    if (startSeq > doSeq) {
+        f.close();
+        return true;
+    }
+
+    const uint64_t offset =
+        static_cast<uint64_t>(startSeq - najstarszySeq) * sizeof(Rekord);
+    if (offset > rozmiar) {
+        f.close();
+        return true;
+    }
+    if (!f.seek(static_cast<size_t>(offset))) {
+        f.close();
+        return false;
+    }
+
+    uint32_t oczekiwanySeq = startSeq;
+    while (liczba < pojemnosc && f.available()) {
+        Rekord rekord;
+        if (f.read(reinterpret_cast<uint8_t*>(&rekord), sizeof(rekord)) !=
+                sizeof(rekord) ||
+            rekord.seq != oczekiwanySeq) {
             f.close();
             return false;
         }
-        lista.push_back(rec);
-        if (lista.size() % 50 == 0) yield();
+        if (rekord.seq > doSeq) break;
+        rekordy[liczba++] = rekord;
+        ++oczekiwanySeq;
     }
     f.close();
-    return true;
-}
-
-bool Historia::czytajOdSeq(uint32_t odSeq, std::vector<Rekord>& lista) {
-    std::vector<Rekord> calosc;
-    if (!wczytajWszystkie(calosc)) return false;
-    lista = Dziennik::wybierzOdSeq(calosc, odSeq);
     return true;
 }
 

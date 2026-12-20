@@ -4,7 +4,6 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <Preferences.h>
-#include <vector>
 #include "rekord.h"
 
 class Historia {
@@ -25,8 +24,9 @@ public:
     Historia();
     bool begin();
     bool dopiszRekord(const Rekord& rec);
-    bool wczytajWszystkie(std::vector<Rekord>& lista);
-    bool czytajOdSeq(uint32_t odSeq, std::vector<Rekord>& lista);
+    bool czytajStroneOdSeq(uint32_t odSeq, uint32_t doSeq,
+                           Rekord* rekordy, size_t pojemnosc,
+                           size_t& liczba, uint32_t& najstarszySeq);
     bool wykonajKompakcje(uint32_t& outOstatniSeq);
     bool pobierzInicjalnySeq(uint32_t& seq);
     bool usunWszystko();

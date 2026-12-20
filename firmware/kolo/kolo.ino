@@ -150,16 +150,13 @@ void loop() {
     // 4. Okresowe domykanie okien
     flushZamknieteOkna();
 
-    // 5. Zarządzanie uśpieniem
-    uint32_t aktywnoscRef = poczatekAktywnosciMs > bleSerwis.ostatniaAktywnoscMs ? poczatekAktywnosciMs : bleSerwis.ostatniaAktywnoscMs;
-    uint32_t limitBezczynnosci = bleSerwis.czyPolaczony ? BEZCZYNNOSC_TIMEOUT_MS : CZAS_TRWANIA_REKLAMY_MS;
-    
-    if (millis() - aktywnoscRef > limitBezczynnosci) {
-        flushZamknieteOkna();
-        zapiszStanDoRTC();
-        rtc_stanPrzedSnem = digitalRead(GPIO_KONTAKTRON);
-        zasilanie.uspijPoInterwale(rtc_stanPrzedSnem,
-                                   okno.czyCzasZsynchronizowany());
+    // 5. Rozłącz bezczynnego klienta; poza połączeniem reklama działa stale.
+    if (bleSerwis.czyPolaczony &&
+        millis() - bleSerwis.ostatniaAktywnoscMs >= BEZCZYNNOSC_TIMEOUT_MS) {
+        bleSerwis.ostatniaAktywnoscMs = millis();
+        if (!bleSerwis.rozlaczBezczynnegoKlienta()) {
+            Serial.println("Blad: nie mozna rozlaczyc bezczynnego klienta BLE.");
+        }
     }
     
     delay(10);

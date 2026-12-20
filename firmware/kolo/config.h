@@ -4,19 +4,22 @@
 #include <cstdint>
 
 // Wersja protokołu BLE i struktury danych
-constexpr uint8_t PROTOKOL_WERSJA = 2;
+constexpr uint8_t PROTOKOL_WERSJA = 3;
 
 // Konfiguracja sprzętowa GPIO
 constexpr uint8_t GPIO_KONTAKTRON = 4;
 constexpr uint8_t GPIO_BATERII = 0;
 constexpr uint32_t DEBOUNCE_MS = 30;
 constexpr uint32_t MAX_ROZMIAR_HISTORII = 100000; // Zabezpieczenie przed zapelnieniem flasha
+constexpr uint16_t BLE_REKORDOW_NA_STRONE = 64;
+constexpr uint32_t BLE_KOMENDA_STRONY_MAGIC = 0x33564C42; // "BLV3" little-endian
+constexpr uint32_t MIN_WOLNY_HEAP_HISTORII = 16 * 1024;
 
-// Stałe czasowe okien i reklamy
+// Stałe czasowe okien, reklamy i połączenia BLE
 constexpr uint32_t OKNO_SEKUNDY = 900;              // 15 minut
-constexpr uint32_t CZAS_REKLAMY_S = 300;            // Wybudzenie timerem co 5 minut
-constexpr uint32_t CZAS_TRWANIA_REKLAMY_MS = 4000;  // 4 sekundy reklamy przed uśpieniem
-constexpr uint32_t BEZCZYNNOSC_TIMEOUT_MS = 30000;  // 30s bezczynności po połączeniu
+constexpr uint32_t CZAS_REKLAMY_S = 300;            // Awaryjne wybudzenie po błędzie
+constexpr uint16_t BLE_INTERWAL_REKLAMY = 800;      // 500 ms w jednostkach 0,625 ms NimBLE
+constexpr uint32_t BEZCZYNNOSC_TIMEOUT_MS = 120000; // 120 s bezczynności GATT po połączeniu
 
 // Progowy czas epoch (wartości mniejsze są ignorowane jako brak synchronizacji)
 constexpr uint32_t MIN_PRAWIDLOWY_EPOCH = 1700000000;

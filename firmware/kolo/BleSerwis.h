@@ -25,13 +25,16 @@ public:
     volatile uint32_t nowyCzasEpoch;
     volatile bool flagNowaKomenda;
     volatile uint32_t komendaOdSeq;
+    volatile uint32_t komendaDoSeq;
     volatile uint16_t komendaUchwyt;
+    volatile bool komendaStronicowana;
     volatile bool czyPolaczony;
     volatile bool czyHistSubskrybowana;
     volatile uint32_t ostatniaAktywnoscMs;
 
     BleSerwis();
     bool inicjalizuj();
+    bool rozlaczBezczynnegoKlienta();
     void zglosPolaczenie(uint16_t uchwyt);
     void zglosRozlaczenie(uint16_t uchwyt, uint8_t pozostalePolaczenia);
     void zglosSubskrypcje(uint16_t uchwyt, bool aktywna);
@@ -39,12 +42,16 @@ public:
     bool aktualizujReklame(const AdvPayload& payload);
     bool aktualizujInfo(const InfoData& info);
     bool obsluzWysylkeHistorii(Historia& historia);
-    bool pobierzKomende(uint32_t& odSeq, uint16_t& uchwyt);
-    bool skonsumujKomende(uint32_t odSeq, uint16_t uchwyt);
+    bool pobierzKomende(uint32_t& odSeq, uint32_t& doSeq,
+                        uint16_t& uchwyt, bool& stronicowana);
+    bool skonsumujKomende(uint32_t odSeq, uint32_t doSeq,
+                          uint16_t uchwyt, bool stronicowana);
     bool subskrybujeHistorie(uint16_t uchwyt);
 
 private:
     bool wyslijPaczkeHistorii(const uint8_t* dane, size_t rozmiar, uint16_t uchwyt);
+    bool wyslijRekordy(const Rekord* rekordy, size_t liczba,
+                       uint16_t mtu, uint16_t uchwyt);
     uint16_t pobierzMTU(uint16_t uchwyt);
 };
 

@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Koło Chomika — Echomotion v2</title>
+<title>Koło Chomika — Echomotion v3</title>
 
 <style>
 :root {
@@ -962,7 +962,7 @@ th {
 
       <!-- Połączenie i Synchronizacja BLE -->
       <section class="panel">
-        <div class="panel-title">Połączenie i synchronizacja BLE (protokół v2)</div>
+        <div class="panel-title">Połączenie i synchronizacja BLE (protokół v3)</div>
         <div class="panel-subtitle">Operacje GATT wykonywane są sekwencyjnie (najpierw NOTIFY HIST, potem KOMENDA).</div>
 
         <div class="quick-actions" style="margin-top:8px;">
@@ -984,7 +984,7 @@ th {
         </div>
 
         <p class="hint">
-          <strong>Czas reklamowania i uśpienia:</strong> Koło reklamuje się przez ok. 4 s co ok. 300 s (5 minut), a po połączeniu zasypia po 30 s bezczynności (zakręć kołem, aby je wybudzić). Na iPhone/iPad otwórz stronę w przeglądarce <strong>Bluefy</strong>; iOS nie utrzymuje połączenia BLE w tle po zamknięciu lub uśpieniu aplikacji.
+          <strong>BLE:</strong> Koło reklamuje się stale, gdy nie jest połączone. Po połączeniu rozłącza klienta po 120 s bez aktywności GATT. Odświeżanie INFO co 2,5 s utrzymuje połączenie. Na iPhone/iPad użyj <strong>Bluefy</strong>; iOS może przerwać BLE po uśpieniu lub zamknięciu aplikacji.
         </p>
       </section>
 
@@ -1004,13 +1004,13 @@ th {
         <input type="file" id="jsonFileInput" accept=".json,application/json" hidden>
       </section>
 
-      <!-- Testowanie i Symulacja v2 -->
+      <!-- Testowanie i Symulacja -->
       <section class="panel">
-        <div class="panel-title">Testowanie i symulacja protokołu v2</div>
+        <div class="panel-title">Testowanie i symulacja protokołu</div>
         <div class="panel-subtitle">
           Generuje binarne ramki INFO (18 B) i HIST (10 B) dla wirtualnego koła <code>SIM00001</code> w IndexedDB, bez mieszania danych z prawdziwym kołem.
         </div>
-        <button id="simulateBtn">▶ Symuluj pakiety protokołu v2</button>
+        <button id="simulateBtn">▶ Symuluj pakiety BLE</button>
       </section>
 
       <!-- Diagnostyka i Surowe Dane INFO -->
@@ -1059,7 +1059,7 @@ th {
           <label>Service UUID <input type="text" id="serviceUuid" value="4fafc201-1fb5-459e-8fcc-c5c9c331914b"></label>
           <label>INFO (READ, 18 B) <input type="text" id="infoUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26ac"></label>
           <label>HIST (NOTIFY, 10 B) <input type="text" id="histUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26aa"></label>
-          <label>KOMENDA (WRITE, 4 B) <input type="text" id="cmdUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26ab"></label>
+          <label>KOMENDA (WRITE, 12 B, v3) <input type="text" id="cmdUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26ab"></label>
           <label>CZAS (WRITE, 4 B) <input type="text" id="timeUuid" value="beb5483e-36e1-4688-b7f5-ea07361b26a9"></label>
         </div>
       </section>
@@ -1087,13 +1087,15 @@ th {
 'use strict';
 
 // ============================================================================
-// 1. STAŁE PROTOKOŁU ECHOMOTION V2
+// 1. STAŁE PROTOKOŁU ECHOMOTION V3
 // ============================================================================
 const NAME_PREFIX = 'Kolo';
-const PROTO_VERSION = 2;
+const PROTO_VERSION = 3;
 const INFO_LEN = 18;          // u8 ver, u32 id, u32 seq, u32 total, u8 bat, u32 epoch
 const REC_LEN = 10;           // u32 seq, u32 epoch, u16 count
 const END_SEQ = 0xFFFFFFFF;
+const PAGE_MAGIC = 0x33564C42; // "BLV3" little-endian
+const PAGE_RECORDS = 64;
 const MIN_VALID_EPOCH = 1700000000;
 const WINDOW_SEC = 900;       // 15 minut
 const POLL_MS = 2500;
@@ -1181,6 +1183,7 @@ async function dbPutDevice(devObj) {
     tx.objectStore('devices').put(devObj);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Zapis IndexedDB został przerwany'));
   });
 }
 
@@ -1222,6 +1225,7 @@ async function dbPutRecordsBatch(deviceId, recordsArray) {
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Zapis IndexedDB został przerwany'));
   });
 }
 
@@ -1245,7 +1249,6 @@ async function dbClearDeviceRecords(deviceId) {
   });
 }
 
-// ============================================================================
 // 4. USTAWIENIA UI I STAN APLIKACJI
 // ============================================================================
 const UI_PREFS_KEY = 'echomotion:uiPrefs:v2';
@@ -1314,8 +1317,14 @@ function getMaxSeq() {
   return m;
 }
 
+function getNextMissingSeq(firstSeq) {
+  let seq = firstSeq;
+  while (state.records.has(seq)) seq++;
+  return seq;
+}
+
 // ============================================================================
-// 5. DEKODOWANIE PAKIETÓW PROTOKOŁU V2 (LITTLE-ENDIAN, BEZ PADDINGU)
+// 5. DEKODOWANIE PAKIETÓW (LITTLE-ENDIAN, BEZ PADDINGU)
 // ============================================================================
 function decodeInfoPacket(dv) {
   if (dv.byteLength < INFO_LEN) {
@@ -1411,6 +1420,7 @@ async function upsertDeviceMeta(idHex, patch) {
     battery: null,
     batteryAt: null,
     lastSyncAt: null,
+    oldestAvailableSeq: 1,
     diameterCm: ''
   };
   const updated = Object.assign({}, existing, patch);
@@ -1443,7 +1453,7 @@ async function connectBle() {
       ? { acceptAllDevices: true, optionalServices: [u.service] }
       : { filters: [{ namePrefix: NAME_PREFIX }], optionalServices: [u.service] };
 
-    log('Otwieram wybór urządzenia BLE (koło rozgłasza się ok. 4 s co ~5 min; zakręć kołem, aby wybudzić)...');
+    log('Otwieram wybór urządzenia BLE (koło reklamuje się stale, gdy nie jest połączone)...');
     const device = await navigator.bluetooth.requestDevice(opts);
     await openBleSession(device);
   } catch (err) {
@@ -1506,7 +1516,8 @@ async function openBleSession(device) {
 
     // Opcjonalna synchronizacja przyrostowa historii
     if (uiPrefs.autoSync) {
-      await syncHistory(false);
+      const complete = await syncHistory(false, true);
+      if (complete) return;
     }
 
     startPolling();
@@ -1531,7 +1542,7 @@ async function reconnectBle() {
     }
   }
   if (!state.connected) {
-    log('Nie udało się połączyć ponownie. Koło mogło uśpić BLE po 30 s bezczynności.', 'warn');
+    log('Nie udało się połączyć ponownie. Sprawdź, czy koło nadal reklamuje BLE.', 'warn');
   }
 }
 
@@ -1558,7 +1569,7 @@ function onBleDisconnected(_ev, silent = false) {
   if (wasConnected && !silent) {
     log(
       'Połączenie BLE zostało zakończone.' +
-      (uiPrefs.live ? '' : ' Bez odświeżania na żywo koło usypia po 30 s bez aktywności.'),
+      (uiPrefs.live ? '' : ' Połączenie zakończy się po 120 s bez aktywności GATT.'),
       'warn'
     );
   }
@@ -1662,131 +1673,193 @@ async function syncTime() {
 }
 
 // ============================================================================
-// 10. SYNCHRONIZACJA HISTORII (KOMENDA 4 B + HIST NOTIFY 10 B Z OBSŁUGĄ MTU)
+// 10. SYNCHRONIZACJA STRON HISTORII (KOMENDA V3 + HIST NOTIFY)
 // ============================================================================
-function armSyncTimeout(ms) {
-  const s = state.sync;
-  if (!s) return;
+function armSyncTimeout(s) {
   clearTimeout(s.timer);
-  s.timer = setTimeout(() => finishSync(false), ms);
+  s.timer = setTimeout(() => retrySyncPage(s, 'brak odpowiedzi koła'), 8000);
 }
 
-async function flushSyncBatch(s) {
-  if (!s || !s.pendingBatch.length || !s.deviceId) return;
-  const batch = s.pendingBatch.splice(0, s.pendingBatch.length);
+async function requestSyncPage(s, fromSeq) {
+  if (state.sync !== s || !state.connected) return finishSync(false);
+  s.requestedFrom = fromSeq;
+  s.pageRecords = [];
+  s.pageLastSeq = 0;
+  s.rxTail = null;
+  s.awaitingPage = true;
+  s.processingPage = false;
+  armSyncTimeout(s);
+
+  const command = new ArrayBuffer(12);
+  const view = new DataView(command);
+  view.setUint32(0, PAGE_MAGIC, true);
+  view.setUint32(4, fromSeq, true);
+  view.setUint32(8, s.targetSeq, true);
   try {
-    await dbPutRecordsBatch(s.deviceId, batch);
+    await gattOp(() => writeWithResponse(state.ch.cmd, command));
   } catch (err) {
-    log('Błąd zapisu częściowego transferu do IndexedDB: ' + err.message, 'error');
+    retrySyncPage(s, 'nie udało się wysłać żądania strony: ' + err.message);
   }
+}
+
+function retrySyncPage(s, reason) {
+  if (state.sync !== s || !s.awaitingPage) return;
+  clearTimeout(s.timer);
+  s.awaitingPage = false;
+  if (s.retries >= 2) {
+    log(`Nie udało się odebrać strony od seq ${s.requestedFrom}: ${reason}. Dane z poprzednich stron są zachowane; ponów synchronizację.`, 'error');
+    finishSync(false);
+    return;
+  }
+  s.retries++;
+  log(`Ponawiam stronę od seq ${s.requestedFrom} (${s.retries}/2): ${reason}.`, 'warn');
+  requestSyncPage(s, s.requestedFrom);
 }
 
 function onHistNotify(ev) {
-  const dv = ev.target.value;
-  state.packetCount++;
-  const chunk = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
   const s = state.sync;
+  if (!s || !s.awaitingPage || s.processingPage) return;
+  state.packetCount++;
 
-  // Składanie bajtów na wypadek podziału paczek przez MTU
-  let buf;
-  if (s && s.rxTail && s.rxTail.length > 0) {
+  const chunk = new Uint8Array(ev.target.value.buffer,
+    ev.target.value.byteOffset, ev.target.value.byteLength);
+  let buf = chunk;
+  if (s.rxTail && s.rxTail.length) {
     buf = new Uint8Array(s.rxTail.length + chunk.length);
-    buf.set(s.rxTail, 0);
+    buf.set(s.rxTail);
     buf.set(chunk, s.rxTail.length);
-    s.rxTail = null;
-  } else {
-    buf = chunk;
   }
 
-  const targetDeviceId = s ? s.deviceId : state.activeIdHex;
   const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let offset = 0;
-  let endMarkerReceived = false;
-  const adHocBatch = [];
-
+  let marker = null;
   while (offset + REC_LEN <= buf.length) {
     const seq = view.getUint32(offset, true);
-    if (seq === END_SEQ) {
-      endMarkerReceived = true;
-      offset += REC_LEN;
-      break;
-    }
     const epoch = view.getUint32(offset + 4, true);
     const count = view.getUint16(offset + 8, true);
     offset += REC_LEN;
 
-    if (s) {
-      s.receivedCount++;
-      if (s.firstSeq === null || seq < s.firstSeq) s.firstSeq = seq;
+    if (seq === END_SEQ) {
+      marker = { oldestSeq: epoch, count };
+      break;
     }
+    if (seq === 0) {
+      retrySyncPage(s, 'odebrano nieprawidłowy numer seq');
+      return;
+    }
+    if (seq <= s.pageLastSeq) continue;
+    if (s.pageRecords.length >= PAGE_RECORDS) {
+      retrySyncPage(s, 'strona przekroczyła dozwolony rozmiar');
+      return;
+    }
+    s.pageRecords.push({ seq, epoch, count });
+    s.pageLastSeq = seq;
+  }
 
-    if (targetDeviceId && !state.records.has(seq)) {
-      const rec = { seq, epoch, count };
-      state.records.set(seq, rec);
-      if (s) {
-        s.addedCount++;
-        s.pendingBatch.push(rec);
-      } else {
-        adHocBatch.push(rec);
-      }
+  if (marker) {
+    if (buf.length !== offset) {
+      retrySyncPage(s, 'dodatkowe bajty po znaczniku strony');
+      return;
+    }
+    clearTimeout(s.timer);
+    s.awaitingPage = false;
+    s.processingPage = true;
+    finishSyncPage(s, marker);
+    return;
+  }
+
+  s.rxTail = buf.length > offset ? buf.slice(offset) : null;
+  armSyncTimeout(s);
+}
+
+async function finishSyncPage(s, marker) {
+  const expectedStart = Math.max(
+    s.requestedFrom || marker.oldestSeq,
+    marker.oldestSeq
+  );
+  const records = s.pageRecords;
+  const validCount = marker.count === records.length &&
+    records.every((record, index) =>
+      record.seq === expectedStart + index && record.seq <= s.targetSeq);
+
+  if (!validCount) {
+    s.processingPage = false;
+    s.awaitingPage = true;
+    retrySyncPage(s, 'strona ma brakujące lub nieciągłe rekordy');
+    return;
+  }
+  if (!records.length && s.targetSeq !== 0) {
+    finishSync(false, `urządzenie nie zwróciło rekordów do lastSeq ${s.targetSeq}`);
+    return;
+  }
+
+  if (marker.oldestSeq > 0 && marker.oldestSeq > s.requestedFrom &&
+      !s.warnedAboutCompaction) {
+    s.warnedAboutCompaction = true;
+    s.historyGap = true;
+    log(`Nieodwracalna luka: urządzenie zachowało historię od seq ${marker.oldestSeq}; wcześniejsze rekordy zostały skompaktowane.`, 'warn');
+  }
+
+  try {
+    await dbPutRecordsBatch(s.deviceId, records);
+  } catch (err) {
+    s.processingPage = false;
+    s.awaitingPage = true;
+    retrySyncPage(s, 'zapis IndexedDB nie powiódł się: ' + err.message);
+    return;
+  }
+
+  for (const record of records) {
+    if (!state.records.has(record.seq)) s.addedCount++;
+    state.records.set(record.seq, record);
+  }
+  s.receivedCount += records.length;
+  if (marker.oldestSeq > 0) {
+    try {
+      await upsertDeviceMeta(s.deviceId, {
+        oldestAvailableSeq: marker.oldestSeq
+      });
+    } catch (err) {
+      finishSync(false, 'nie udało się zapisać początku dostępnej historii: ' + err.message);
+      return;
     }
   }
 
-  const leftover = buf.length - offset;
-  if (leftover > 0 && !endMarkerReceived) {
-    if (s) {
-      s.rxTail = buf.slice(offset);
-    } else {
-      log(`Odebrano niepełną ramkę HIST (${leftover} B poza sesją sync).`, 'warn');
-    }
-  }
-
-  if (s) {
-    if (s.pendingBatch.length >= 25) {
-      flushSyncBatch(s);
-    }
-    if (endMarkerReceived) {
-      finishSync(true);
-    } else {
-      armSyncTimeout(6500);
-    }
-  } else if (adHocBatch.length > 0 && targetDeviceId) {
-    dbPutRecordsBatch(targetDeviceId, adHocBatch).catch(() => {});
-    scheduleRender();
+  const nextSeq = records.length ? records[records.length - 1].seq + 1 : s.targetSeq + 1;
+  if (nextSeq > s.targetSeq) {
+    finishSync(true);
+  } else if (records.length < PAGE_RECORDS) {
+    finishSync(false, `urządzenie zakończyło historię przed docelowym seq ${s.targetSeq}`);
+  } else {
+    s.retries = 0;
+    requestSyncPage(s, nextSeq);
   }
 }
 
-async function finishSync(complete) {
+async function finishSync(complete, errorMessage = '') {
   const s = state.sync;
   if (!s) return;
   clearTimeout(s.timer);
   state.sync = null;
   state.syncing = false;
 
-  await flushSyncBatch(s);
-
-  if (s.deviceId) {
-    await upsertDeviceMeta(s.deviceId, { lastSyncAt: Date.now() });
+  if (complete) {
+    try {
+      await upsertDeviceMeta(s.deviceId, { lastSyncAt: Date.now() });
+    } catch (err) {
+      complete = false;
+      errorMessage = 'nie udało się zapisać stanu synchronizacji: ' + err.message;
+    }
   }
 
   if (complete) {
-    if (s.receivedCount === 0) {
-      log('Brak nowych rekordów. Firmware tworzy rekord po zamknięciu 15-min okna z obrotami i zsynchronizowanym czasem.', 'ok');
-    } else {
-      log(`Synchronizacja zakończona: odebrano ${s.receivedCount} rekordów (${s.addedCount} nowych w IndexedDB).`, 'ok');
-    }
-    if (s.requestedFrom > 0 && s.firstSeq !== null && s.firstSeq > s.requestedFrom) {
-      log(
-        `Luka w historii: żądano od seq ${s.requestedFrom}, koło zaczęło od seq ${s.firstSeq} ` +
-        `(najstarsze rekordy zostały usunięte przez kompakcję pamięci na kole).`,
-        'warn'
-      );
-    }
-  } else {
     log(
-      `Transfer przerwany przed znacznikiem końca (0xFFFFFFFF). Zapisano ${s.addedCount} nowych rekordów w IndexedDB — uruchom ponownie, aby dokończyć.`,
-      'warn'
+      `Synchronizacja zakończona: odebrano ${s.receivedCount} rekordów (${s.addedCount} nowych).` +
+      (s.historyGap ? ' Starsze, skompaktowane rekordy są niedostępne.' : ''),
+      s.historyGap ? 'warn' : 'ok'
     );
+  } else {
+    log(`Synchronizacja niekompletna${errorMessage ? ': ' + errorMessage : ''}. Zapisane strony pozostają w telefonie; ponów synchronizację.`, 'error');
   }
 
   s.resolve(complete);
@@ -1794,63 +1867,87 @@ async function finishSync(complete) {
   updateButtons();
 }
 
-async function syncHistory(fullSync = false) {
+async function syncHistory(fullSync = false, disconnectAfter = false) {
   if (!state.connected || state.syncing) return false;
-  if (!state.activeIdHex) await readInfo();
+  const info = await readInfo();
+  if (info.version !== PROTO_VERSION) {
+    log(`Błąd synchronizacji: wymagany jest firmware v${PROTO_VERSION}, wykryto v${info.version}. Zaktualizuj firmware koła, aby pobrać historię.`, 'error');
+    return false;
+  }
 
   const deviceId = state.activeIdHex;
-  let localMax = getMaxSeq();
-
-  if (state.liveInfo && state.liveInfo.lastSeq < localMax) {
+  const localMax = getMaxSeq();
+  if (info.lastSeq < localMax) {
     const resetOk = confirm(
-      `Koło zgłasza mniejszy numer seq (${state.liveInfo.lastSeq}) niż lokalna baza IndexedDB (${localMax}). ` +
-      `Prawdopodobnie pamięć koła została zresetowana.\n\nUsunąć lokalną kopię dla koła ${deviceId} i pobrać historię od zera?`
+      `Koło zgłasza mniejszy seq (${info.lastSeq}) niż lokalne archiwum (${localMax}). ` +
+      `Czy na pewno pamięć urządzenia została wyczyszczona?\n\nWyczyścić lokalną kopię i pobrać ją ponownie?`
     );
     if (resetOk) {
       await dbClearDeviceRecords(deviceId);
       state.records.clear();
-      localMax = 0;
       fullSync = true;
+    } else {
+      return false;
     }
   }
 
-  const fromSeq = (!fullSync && localMax > 0) ? (localMax + 1) : 0;
+  const meta = activeDeviceMeta();
+  const oldestLocalSeq = meta && meta.oldestAvailableSeq
+    ? meta.oldestAvailableSeq : 1;
+  const fromSeq = fullSync ? 0 : getNextMissingSeq(oldestLocalSeq);
+  if (fromSeq > info.lastSeq) {
+    log('Historia jest już zsynchronizowana.', 'ok');
+    if (disconnectAfter) {
+      stopPolling();
+      if (state.device && state.device.gatt && state.device.gatt.connected) {
+        state.device.gatt.disconnect();
+      }
+    } else {
+      startPolling();
+    }
+    return true;
+  }
 
   state.syncing = true;
   updateButtons();
-
   let resolveDone;
-  const donePromise = new Promise(r => { resolveDone = r; });
-
-  state.sync = {
+  const donePromise = new Promise(resolve => { resolveDone = resolve; });
+  const sync = state.sync = {
     deviceId,
     requestedFrom: fromSeq,
+    targetSeq: info.lastSeq,
+    pageRecords: [],
+    pageLastSeq: 0,
+    rxTail: null,
+    awaitingPage: false,
+    processingPage: false,
+    retries: 0,
     receivedCount: 0,
     addedCount: 0,
-    firstSeq: null,
-    rxTail: null,
-    pendingBatch: [],
+    historyGap: false,
+    warnedAboutCompaction: false,
     timer: null,
     resolve: resolveDone
   };
+  log(`Rozpoczynam synchronizację od seq ${fromSeq} do ${info.lastSeq}.`);
+  requestSyncPage(sync, fromSeq);
 
-  armSyncTimeout(12000);
-
-  try {
-    const cmdBuf = new ArrayBuffer(4);
-    new DataView(cmdBuf).setUint32(0, fromSeq >>> 0, true);
-    log(`Wysyłam KOMENDĘ pobrania historii: odSeq = ${fromSeq}${fromSeq === 0 ? ' (cała dostępna historia)' : ' (przyrostowo)'}.`);
-    await gattOp(() => writeWithResponse(state.ch.cmd, cmdBuf));
-  } catch (err) {
-    log('Błąd wysyłania KOMENDY: ' + err.message, 'error');
-    await finishSync(false);
+  const complete = await donePromise;
+  if (complete) {
+    if (disconnectAfter) {
+      stopPolling();
+      if (state.device && state.device.gatt && state.device.gatt.connected) {
+        state.device.gatt.disconnect();
+      }
+    } else {
+      startPolling();
+    }
+    return true;
   }
-
-  const ok = await donePromise;
   if (state.connected && !state.timeBusy) {
     try { await readInfo(); } catch {}
   }
-  return ok;
+  return complete;
 }
 
 // ============================================================================
@@ -2565,7 +2662,7 @@ async function clearActiveWheelLocalCopy() {
 }
 
 // ============================================================================
-// 14. SYMULACJA PROTOKOŁU V2 (WIRTUALNE KOŁO SIM00001)
+// 14. SYMULACJA PROTOKOŁU (WIRTUALNE KOŁO SIM00001)
 // ============================================================================
 let simInterval = null;
 let simSeq = 1;
@@ -2577,8 +2674,8 @@ async function toggleSimulation() {
     clearInterval(simInterval);
     simInterval = null;
     btn.classList.remove('active');
-    btn.textContent = '▶ Symuluj pakiety protokołu v2';
-    log('Zatrzymano symulację protokołu v2.');
+    btn.textContent = '▶ Symuluj pakiety BLE';
+    log('Zatrzymano symulację BLE.');
     return;
   }
 
@@ -2687,11 +2784,11 @@ async function checkBluetoothBanner() {
     if (navigator.bluetooth.getAvailability) {
       const ok = await navigator.bluetooth.getAvailability();
       bar.textContent = ok
-        ? '✓ Web Bluetooth gotowy (protokół Echomotion v2 · IndexedDB).'
+        ? '✓ Web Bluetooth gotowy (protokół Echomotion v3 · IndexedDB).'
         : '✕ Adapter Bluetooth jest wyłączony.';
       bar.classList.add(ok ? 'ok' : 'bad');
     } else {
-      bar.textContent = '✓ Web Bluetooth dostępny (protokół Echomotion v2 · IndexedDB).';
+      bar.textContent = '✓ Web Bluetooth dostępny (protokół Echomotion v3 · IndexedDB).';
       bar.classList.add('ok');
     }
   } catch {
@@ -2744,7 +2841,7 @@ async function init() {
       if (uiPrefs.live) startPolling();
       else {
         stopPolling();
-        log('Wyłączono odświeżanie INFO na żywo — koło uśpi się po 30 s bezczynności.', 'warn');
+        log('Wyłączono odświeżanie INFO na żywo — połączenie zakończy się po 120 s bez aktywności GATT.', 'warn');
       }
     }
   };

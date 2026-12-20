@@ -64,7 +64,7 @@ Gdy czas jest zsynchronizowany, moduł `Zasilanie` ustawia timer na wcześniejsz
 - Skompiluj firmware:
   `arduino-cli compile --fqbn esp32:esp32:dfrobot_firebeetle2_esp32c6 firmware/kolo`
 - Skompiluj i uruchom testy hostowe `tests/test_debounce.cpp`, `tests/test_okno.cpp` i `tests/test_dziennik.cpp` za pomocą `g++`.
-- Testy hostowe nie weryfikują NimBLE, NVS, LittleFS ani deep sleep. Na płytce sprawdź: odpytywanie INFO dłużej niż 30 sekund, ponowne wykrywanie reklamy po rozłączeniu (również przy wielu klientach, jeśli są obsługiwani), odtworzenie licznika po zimnym starcie, zachowanie RTC po wybudzeniu timerem/GPIO oraz sen awaryjny po błędzie historii.
+- Testy hostowe nie weryfikują NimBLE, NVS, LittleFS ani deep sleep. Na płytce sprawdź: rozłączenie po 120 sekundach bez aktywności GATT, ciągłą reklamę z interwałem 500 ms przed i po rozłączeniu, odtworzenie licznika po zimnym starcie, zachowanie RTC po wybudzeniu timerem/GPIO oraz sen awaryjny po błędzie historii.
 - Sprawdź działanie przy braku klucza NVS i jawnie zasymuluj błąd zapisu/odczytu, jeśli użyte API pozwala na wiarygodne sprawdzenie wyniku.
 - Wynik kompilacji: sukces dla `esp32:esp32:dfrobot_firebeetle2_esp32c6`.
 - Wynik testów hostowych: `test_debounce`, `test_okno` i `test_dziennik` przeszły; `test_okno` obejmuje też częściowe zatwierdzenie obrotów i ponowienie flushu.
