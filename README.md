@@ -26,9 +26,8 @@ available on the device.
 | --- | --- |
 | `firmware_idf/` | ESP-IDF firmware for the ESP32-C6, using NimBLE, LittleFS, NVS, and automatic Light Sleep. |
 | `firmware/kolo/` | Arduino firmware retained as a fallback and reference implementation. |
-| `App/index.html` | Standalone browser application for connecting, viewing data, and synchronizing history. |
-| `tests/` | Small host-side C++ tests for rotation windows, debounce, and journal logic in the Arduino implementation. |
-| `SPEC.md`, `App/Plan.md`, `notatki/` | Development notes and planning documents; they may describe earlier or intended behavior rather than the current implementation. |
+| `index.html` | Standalone browser application for connecting, viewing data, and synchronizing history; also the GitHub Pages entry point. |
+| `old/kolo.ino` | Earlier sketch retained as historical reference. |
 
 ## Firmware behavior
 
@@ -72,19 +71,19 @@ have not been verified on the physical device.
 
 ## Run the web app
 
-Serve `App/index.html` as a static page over HTTPS, then open it in a browser
-that supports Web Bluetooth. No app build step or backend is required. Browser
-storage is local to that browser profile and device; export a separate backup
-if the data needs to be preserved. iOS/Bluefy behavior has not been verified
-on hardware.
+Publish the repository root with GitHub Pages, or serve `index.html` as a
+static page over HTTPS, then open it in a browser that supports Web Bluetooth.
+The app is self-contained in this HTML file; no app build step or backend is
+required. Browser storage is local to that browser profile and device; export
+a separate backup if the data needs to be preserved. iOS/Bluefy behavior has
+not been verified on hardware.
 
 ## Verification and limitations
 
 Previously recorded software checks in this worktree: an ESP-IDF 6.1.1
 firmware build completed, the app's JavaScript syntax check passed, and
-`git diff --check` passed. The host test sources are present but are not wired
-to a top-level test runner; they were not run in the last review because
-`g++` was unavailable in that environment.
+`git diff --check` passed. This published snapshot does not include a
+top-level automated test runner.
 
 The ESP-IDF firmware in this branch has not been flashed to the physical
 device; earlier manual sensor checks predate its last GPIO interrupt changes.
