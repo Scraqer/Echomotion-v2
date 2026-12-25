@@ -1,10 +1,11 @@
-# Echomotion v2
+# Echomotion v3
 
-Echomotion is a first-semester student prototype for tracking a hamster's
+Echomotion v3 is a first-semester student prototype for tracking a hamster's
 wheel activity with a reed switch, an ESP32-C6 board, and a phone. The device
 collects data locally; a person connects with a phone every few days to
-synchronize it. The project is an educational prototype, not a production
-or safety-critical system.
+synchronize it. The pre-migration v2 snapshot is preserved in the
+`archive/echomotion-v2` branch. This is an educational prototype, not a
+production or safety-critical system.
 
 ## What it does
 
@@ -27,7 +28,6 @@ available on the device.
 | `firmware_idf/` | ESP-IDF firmware for the ESP32-C6, using NimBLE, LittleFS, NVS, and automatic Light Sleep. |
 | `firmware/kolo/` | Arduino firmware retained as a fallback and reference implementation. |
 | `index.html` | Standalone browser application for connecting, viewing data, and synchronizing history; also the GitHub Pages entry point. |
-| `old/kolo.ino` | Earlier sketch retained as historical reference. |
 
 ## Firmware behavior
 
@@ -73,6 +73,7 @@ have not been verified on the physical device.
 
 Publish the repository root with GitHub Pages, or serve `index.html` as a
 static page over HTTPS, then open it in a browser that supports Web Bluetooth.
+The [GitHub Pages app](https://scraqer.github.io/Echomotion/) is available.
 The app is self-contained in this HTML file; no app build step or backend is
 required. Browser storage is local to that browser profile and device; export
 a separate backup if the data needs to be preserved. iOS/Bluefy behavior has
